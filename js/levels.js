@@ -1152,33 +1152,72 @@
     var s = Math.min(w / level.cols, h / level.rows);
     var ox = x + (w - level.cols * s) / 2;
     var oy = y + (h - level.rows * s) / 2;
-    var pal = level.palette;
+    var cols = level.cols;
     g.save();
+    g.fillStyle = 'rgba(11,12,16,0.55)';
+    g.fillRect(x, y, w, h);
+
+    // Floor tints only: a plan is read from its walls, not its rooms.
     for (var ty = 0; ty < level.rows; ty++) {
-      for (var tx = 0; tx < level.cols; tx++) {
-        var t = level.tiles[ty * level.cols + tx];
-        if (t === T.VOID) continue;
-        var col = null;
-        if (t === T.WALL) col = 'rgba(237,230,214,0.14)';
-        else if (t === T.TALL || t === T.LOW) col = 'rgba(237,230,214,0.22)';
-        else if (t === T.DOOR || t === T.LOCKED) col = '#A98442';
-        else if (t === T.VENT) col = 'rgba(127,147,168,0.55)';
-        else if (t === T.CARPET) col = pal.carpet;
-        else if (t === T.EXIT) col = '#D6B26A';
-        else col = 'rgba(237,230,214,0.06)';
-        g.fillStyle = col;
-        g.fillRect(ox + tx * s, oy + ty * s, Math.ceil(s), Math.ceil(s));
+      for (var tx = 0; tx < cols; tx++) {
+        var t = level.tiles[ty * cols + tx];
+        if (t === T.CARPET) {
+          g.fillStyle = 'rgba(90,25,40,0.35)';
+          g.fillRect(ox + tx * s, oy + ty * s, Math.ceil(s), Math.ceil(s));
+        } else if (t === T.VENT) {
+          g.fillStyle = 'rgba(127,147,168,0.30)';
+          g.fillRect(ox + tx * s, oy + ty * s, Math.ceil(s), Math.ceil(s));
+        } else if (t === T.EXIT) {
+          g.fillStyle = 'rgba(214,178,106,0.5)';
+          g.fillRect(ox + tx * s, oy + ty * s, Math.ceil(s), Math.ceil(s));
+        }
       }
     }
-    if (opts.player) {
-      g.fillStyle = '#EDE6D6';
+
+    // Wall hairlines: the shape of the house.
+    g.strokeStyle = 'rgba(237,230,214,0.34)';
+    g.lineWidth = 1;
+    for (var wy = 0; wy < level.rows; wy++) {
+      for (var wx = 0; wx < cols; wx++) {
+        if (level.tiles[wy * cols + wx] !== T.WALL) continue;
+        var px = ox + wx * s, py = oy + wy * s;
+        var up = wy > 0 ? level.tiles[(wy - 1) * cols + wx] : T.WALL;
+        var dn = wy < level.rows - 1 ? level.tiles[(wy + 1) * cols + wx] : T.WALL;
+        var lf = wx > 0 ? level.tiles[wy * cols + wx - 1] : T.WALL;
+        var rt = wx < cols - 1 ? level.tiles[wy * cols + wx + 1] : T.WALL;
+        g.beginPath();
+        if (up !== T.WALL && up !== T.VOID) { g.moveTo(px, py + 0.5); g.lineTo(px + s, py + 0.5); }
+        if (dn !== T.WALL && dn !== T.VOID) { g.moveTo(px, py + s - 0.5); g.lineTo(px + s, py + s - 0.5); }
+        if (lf !== T.WALL && lf !== T.VOID) { g.moveTo(px + 0.5, py); g.lineTo(px + 0.5, py + s); }
+        if (rt !== T.WALL && rt !== T.VOID) { g.moveTo(px + s - 0.5, py); g.lineTo(px + s - 0.5, py + s); }
+        g.stroke();
+      }
+    }
+
+    // Doors as gold breaks in the wall; a locked one is a double dash.
+    g.strokeStyle = 'rgba(214,178,106,0.9)';
+    g.lineWidth = Math.max(2, s * 0.6);
+    level.doors.forEach(function (d) {
+      var px = ox + (d.tx + 0.5) * s, py = oy + (d.ty + 0.5) * s;
       g.beginPath();
-      g.arc(ox + opts.player.x / level.TS * s, oy + opts.player.y / level.TS * s, Math.max(1.5, s * 0.7), 0, Math.PI * 2);
-      g.fill();
+      g.moveTo(px - s * 0.5, py);
+      g.lineTo(px + s * 0.5, py);
+      g.stroke();
+    });
+
+    if (opts.player) {
+      var ppx = ox + opts.player.x / level.TS * s, ppy = oy + opts.player.y / level.TS * s;
+      g.fillStyle = '#EDE6D6';
+      g.beginPath(); g.arc(ppx, ppy, Math.max(2, s * 0.55), 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(237,230,214,0.4)';
+      g.beginPath(); g.arc(ppx, ppy, Math.max(4, s * 0.95), 0, Math.PI * 2); g.stroke();
     }
     if (opts.target) {
+      var tpx = ox + opts.target.x / level.TS * s, tpy = oy + opts.target.y / level.TS * s;
       g.fillStyle = '#9E2530';
-      g.fillRect(ox + opts.target.x / level.TS * s - 1.5, oy + opts.target.y / level.TS * s - 1.5, 3, 3);
+      g.beginPath();
+      g.moveTo(tpx, tpy - 3.4); g.lineTo(tpx + 3.4, tpy); g.lineTo(tpx, tpy + 3.4); g.lineTo(tpx - 3.4, tpy);
+      g.closePath(); g.fill();
     }
     g.restore();
   }

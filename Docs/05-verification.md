@@ -35,7 +35,24 @@ project site.
 | `file://` load | Boots, fonts load, a job starts |
 
 Screenshots for each screen are in `Shots/`: `title`, `ledger`, `brief`, `gilded-hour`,
-`takedown`, `alarm`, `ivory-club`, `winter-palace`, `results`, `phone`.
+`takedown`, `alarm`, `ivory-club`, `winter-palace`, `results`, `settings`, `how-to-play`,
+`pause`, `dead`, `phone`.
+
+## Live deployment
+
+After the push, the same checks were run against the real Pages URL,
+`https://sourav1465.github.io/velvet-knife/`, served from the `/velvet-knife/` subpath:
+
+| Check | Result |
+|---|---|
+| HTTP status and boot | 200; title screen, `started` true |
+| Console | No errors, no warnings, no failed requests |
+| Start a job on the live URL | Play state, level I loaded |
+| Service worker | Active at `https://sourav1465.github.io/velvet-knife/sw.js`, controlling the page |
+| Manifest and icons | 200 for manifest, icon-192, icon-512, icon-maskable-512 |
+| Fonts | Display face loaded on the deployed origin |
+| Offline reload after one visit | Boots to the title with the network off |
+| Repository | Public, default branch `main`, local HEAD equals `git ls-remote origin refs/heads/main` |
 
 ## Bugs found and fixed in this pass
 

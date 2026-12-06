@@ -845,10 +845,11 @@
       Theme.text(ctx, 'No meter. Watch them.', bx, by + 18, { size: 11, color: c.ash });
     }
 
-    Theme.text(ctx, C.formatTime(world.elapsed), W - m, m + 16, { face: 'mono', size: 12, color: c.parchment, align: 'right' });
-    Theme.label(ctx, 'Time', W - m, m + 30, { color: c.ash, size: 9, align: 'right' });
+    var timeX = VK.Input.isTouch ? W - 72 : W - m;
+    Theme.text(ctx, C.formatTime(world.elapsed), timeX, m + 16, { face: 'mono', size: 12, color: c.parchment, align: 'right' });
+    Theme.label(ctx, 'Time', timeX, m + 30, { color: c.ash, size: 9, align: 'right' });
 
-    drawGear(ctx, world, W, H, m);
+    if (!VK.Input.isTouch) drawGear(ctx, world, W, H, m);
 
     if (world.prompt) {
       var label = world.prompt.text;
@@ -968,7 +969,7 @@
     ctx.strokeStyle = C.rgba(c.brass, input.stick.active ? 0.4 : 0.2);
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(L.stick.x, L.stick.y, L.stick.r, 0, C.TAU);
+    ctx.arc(L.stick.x, L.stick.y, L.stick.r * 0.8, 0, C.TAU);
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(L.stick.x, L.stick.y, 3, 0, C.TAU);
@@ -982,7 +983,7 @@
       ctx.strokeStyle = C.rgba(c.ivory, 0.35);
       ctx.stroke();
     }
-    Theme.label(ctx, 'Move', L.stick.x, L.stick.y + L.stick.r + 16, { color: c.ash, size: 8, align: 'center' });
+    Theme.label(ctx, 'Move', L.stick.x, L.stick.y + L.stick.r * 0.8 + 14, { color: c.ash, size: 8, align: 'center' });
     ctx.restore();
 
     var buttons = [
