@@ -1,0 +1,80 @@
+# VELVET KNIFE — verification
+
+This is the log of the pass that was actually run, not a plan. Every item below was executed in
+headless Chrome against the game served from a nested path, which is how GitHub Pages serves a
+project site.
+
+## Environment
+
+- Chrome (headless, SwiftShader — no GPU), driven by Playwright.
+- Desktop viewport 1280×720; phone viewport 844×390 at 2× DPR with touch emulation.
+- URL: `http://127.0.0.1:8766/velvet-knife/index.html` — a static server run from the parent
+  directory, so the game lives under a subpath exactly as it will on Pages.
+- Also loaded from `file:///…/velvet-knife/index.html`.
+
+## Results
+
+| Check | Result |
+|---|---|
+| First load, nested path | No console errors, no warnings, no failed requests |
+| Fonts (Playfair Display, IBM Plex Sans/Mono) | `document.fonts.check` true for display, italic, UI and mono faces |
+| Manifest | `manifest.webmanifest` 200; icons 192/512/maskable present |
+| Service worker | Registered at `/velvet-knife/sw.js`, controller on the same scope |
+| Title, ledger, brief, settings, how-to-play | All render; screenshots captured |
+| All seven jobs, start → mission complete | Completed; ranks ghost ×6, messy ×1 (the scripted run stood beside a bodyguard) |
+| Death | Three hits; dead screen with the guard's name as the cause |
+| Pause / resume / settings from pause / back | State returns correctly; world preserved |
+| Settings persisted | Master volume change survived a reload |
+| Window resize 844×390 → 1920×1080 → 1280×720 | No errors, canvas and HUD re-laid out |
+| Save reload | Recorded time survived; ledger rank shown |
+| Corrupted save (`{not json`) | Healed to defaults, `Save.corrupt` true, game playable |
+| Offline reload after one visit | Boots to title, `started` true, no network |
+| Touch | Pointer stick moved the player 89 px; crouch plate toggled; plates inside the viewport |
+| Keyboard focus | 12 × ArrowDown + Enter still opens a brief; no stuck focus |
+| Long run (60 s, alarm up, responders) | No errors; JS heap 2.73 → 2.52 → 2.30 MB (no growth); audio context running |
+| `file://` load | Boots, fonts load, a job starts |
+
+Screenshots for each screen are in `Shots/`: `title`, `ledger`, `brief`, `gilded-hour`,
+`takedown`, `alarm`, `ivory-club`, `winter-palace`, `results`, `phone`.
+
+## Bugs found and fixed in this pass
+
+1. **Rooms were black because lamps stood inside furniture.** The dining-room lamp, three box
+   lamps and the club chandelier sat on tables; the shadow polygon collapsed at the first ray
+   and cut no light at all. Lamps were moved and a build check now reports any light on a
+   blocking tile.
+2. **Multi-tile tables rendered with a black square behind them.** Each tile of a 2×2 table
+   redrew its floor after the table had been painted, cutting the table in half. Furniture now
+   paints from its top-left tile over the whole block.
+3. **A runtime `ReferenceError: view is not defined`** in the key-pickup loop, from a culling
+   guard applied to the wrong loop. Fixed, and the pick-up path re-tested.
+4. **Point-blank shots missed.** A guard 13 px away fired and the round tunnelled through the
+   player at 15 px per frame. Bullets now use a swept segment test. Measured before: player HP
+   100 after four seconds of fire; after: 66 after the first round.
+5. **Guards could not follow a patrol through a closed door** (movement blocked, path expected
+   it open). Guards now push doors open with a noise event.
+6. **Five level plans had a door joining a wall or an unreachable target** in the first draft.
+   A geometry check now validates every plan: spawn, target and exit reachable; every door
+   joins two walkable sides; no guard or key inside furniture.
+7. **Level select, how-to-play and the title footer overflowed a 720 px viewport.** All three
+   were rebuilt on measured row heights; the screens fit 390 px of height too.
+8. **The alarm caption carried into the next mission.** Captions are cleared on job start.
+9. **The first capture of the foyer was a black box** — the light cutout was too small and the
+   lamp radius too low for the room. Radii and pools were raised and the room fill separated
+   from shadow-casting lamps so furniture no longer throws spikes across the floor.
+
+## Balance changes made after measurement
+
+See the tuning table in [01-design.md](01-design.md). The measured detection time at 120 px in
+a lit cone is now 1.1 s to suspicion and 2.1 s to an alert.
+
+## Known limitations
+
+- Hard mode hides the meter, guard marks and the objective chevron, but suspicion itself works
+  the same way — it is a UI/awareness handicap, not a different AI.
+- Guards cannot pass locked doors; every key is on the guards' side of its door.
+- Bodies can be hidden in curtain recesses only.
+- The alarm cannot be stood down; it lasts for the rest of the job.
+- Frame rate was measured in headless Chrome, where the browser caps rAF near 29 fps; the game
+  ran within 0.3 fps of an empty page, so frame cost is low, but 60 fps on a physical mid-range
+  phone was not directly measured in this environment.
