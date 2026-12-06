@@ -294,6 +294,10 @@
     if (g.state === 'alert' || (g.state !== 'call' && g.awareness >= 0.55)) {
       return { ok: false, why: 'He has seen you' };
     }
+    // A knife does not go through a wall or a closed door.
+    if (!S.los(world.level, p.x, p.y, g.x, g.y, false, [])) {
+      return { ok: false, why: 'No line' };
+    }
     if (g.isTarget && escortNear(world, g)) return { ok: false, why: 'His man is watching' };
     var method = behind(g, p.x, p.y) ? 'garrote' : 'blade';
     return {
