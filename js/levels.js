@@ -77,10 +77,12 @@
       fill(p.x, p.y, p.w || 1, p.h || 1, tileOf(p.tile));
     });
 
-    // 5. Doors.
+    // 5. Doors. A vent is a hole to crawl through, not a door: it never
+    // joins level.doors, and guards cannot path through it.
     (spec.doors || []).forEach(function (d) {
+      if (d.type === 'vent') { set(d.x, d.y, T.VENT); return; }
       var locked = d.type === 'locked';
-      set(d.x, d.y, locked ? T.LOCKED : (d.type === 'vent' ? T.VENT : T.DOOR));
+      set(d.x, d.y, locked ? T.LOCKED : T.DOOR);
       var rec = {
         tx: d.x, ty: d.y, x: d.x * TS + TS / 2, y: d.y * TS + TS / 2,
         locked: locked, id: d.id || null, open: false, alarmSeal: !!d.alarmSeal,
@@ -112,7 +114,7 @@
         y: (r.y + r.h / 2) * TS,
         r: Math.max(r.w, r.h) * TS * 0.7 + 120,
         color: spec.env === 'opera' ? '#A9C4E6' : '#E8D5B0',
-        intensity: spec.env === 'opera' ? 0.62 : 0.6
+        intensity: spec.env === 'opera' ? 0.38 : 0.42
       };
     });
 
@@ -154,498 +156,352 @@
 
   var LEVELS = [
     {
-      id: 'gilded-hour', index: 0, env: 'manor', cols: 40, rows: 26, ambient: 0.12,
+      id: 'gilded-hour', index: 0, env: 'manor', cols: 26, rows: 18, ambient: 0.10,
       name: 'The Gilded Hour',
       place: 'Marlowe Estate — the great hall, 11:40 pm',
       target: { name: 'Lord Ambrose Vane', title: 'Master of the Marlowe Estate', note: 'Alone in his study. He dismisses the staff at midnight.' },
-      brief: 'Lord Vane sold the Vesper family to the men who burned their house. Tonight he works late in his study, above the great hall. The household runs on a skeleton staff: one man in the hall, one in the east gallery, a butler in the dining room.',
-      hint: 'Crouch through shadow. Wait for the hall guard to turn before crossing the light.',
-      par: 210,
-      traps: [{ x: 20, y: 11, r: 90 }],
-      spawn: { x: 19, y: 21 }, exit: { x: 19, y: 24 }, targetSpawn: { x: 34, y: 4 },
+      brief: 'Lord Vane sold the Vesper family to the men who burned their house. Tonight he works late in his study, above the great hall.',
+      hint: 'The hall is watched. The service stair behind the corridor is not.',
+      par: 70,
+      traps: [{ x: 11, y: 7, r: 90 }],
+      spawn: { x: 5, y: 15 }, exit: { x: 4, y: 15 }, targetSpawn: { x: 22, y: 4 },
       rooms: [
-        { x: 14, y: 17, w: 12, h: 7, tile: 'floor' },
-        { x: 7, y: 8, w: 26, h: 8, tile: 'floor' },
-        { x: 27, y: 2, w: 11, h: 5, tile: 'carpet' },
-        { x: 1, y: 2, w: 7, h: 7, tile: 'carpet' },
-        { x: 1, y: 10, w: 5, h: 7, tile: 'floor' },
-        { x: 27, y: 17, w: 11, h: 4, tile: 'carpet' },
-        { x: 18, y: 16, w: 4, h: 1, tile: 'carpet' }
+        { x: 4, y: 4, w: 14, h: 7, tile: 'floor' },
+        { x: 19, y: 3, w: 6, h: 5, tile: 'carpet' },
+        { x: 4, y: 12, w: 8, h: 5, tile: 'floor' },
+        { x: 13, y: 12, w: 11, h: 3, tile: 'floor' },
+        { x: 19, y: 9, w: 5, h: 2, tile: 'floor' }
       ],
       doors: [
-        { x: 6, y: 12 }, { x: 3, y: 9 }, { x: 32, y: 7 }, { x: 32, y: 16 }, { x: 26, y: 19 }
+        { x: 8, y: 11 }, { x: 12, y: 13 }, { x: 18, y: 4 },
+        { x: 15, y: 11 }, { x: 21, y: 11 }, { x: 21, y: 8 }
       ],
       props: [
-        { x: 12, y: 10, tile: 'tall' }, { x: 18, y: 10, tile: 'tall' }, { x: 24, y: 10, tile: 'tall' }, { x: 30, y: 10, tile: 'tall' },
-        { x: 12, y: 14, tile: 'tall' }, { x: 18, y: 14, tile: 'tall' }, { x: 24, y: 14, tile: 'tall' }, { x: 30, y: 14, tile: 'tall' },
-        { x: 3, y: 4, w: 3, h: 2, tile: 'low' },
-        { x: 34, y: 2, w: 2, h: 1, tile: 'low' },
-        { x: 1, y: 13, w: 1, h: 4, tile: 'low' },
-        { x: 16, y: 22, w: 2, h: 1, tile: 'low' },
-        { x: 9, y: 8, w: 3, h: 1, tile: 'low' },
-        { x: 8, y: 9, tile: 'hide' }, { x: 31, y: 15, tile: 'hide' }, { x: 36, y: 6, tile: 'hide' },
-        { x: 15, y: 11, w: 10, h: 3, tile: 'carpet' },
-        { x: 16, y: 18, w: 8, h: 4, tile: 'carpet' },
-        { x: 14, y: 18, tile: 'plant' }, { x: 25, y: 18, tile: 'plant' },
-        { x: 16, y: 15, tile: 'statue' }, { x: 23, y: 15, tile: 'statue' }
+        { x: 6, y: 5, tile: 'tall' }, { x: 10, y: 5, tile: 'tall' }, { x: 14, y: 5, tile: 'tall' },
+        { x: 6, y: 9, tile: 'tall' }, { x: 10, y: 9, tile: 'tall' }, { x: 14, y: 9, tile: 'tall' },
+        { x: 8, y: 7, w: 7, h: 1, tile: 'carpet' },
+        { x: 17, y: 8, w: 1, h: 2, tile: 'low' },
+        { x: 22, y: 3, w: 2, h: 1, tile: 'low' },
+        { x: 23, y: 7, tile: 'hide' }, { x: 4, y: 4, tile: 'hide' },
+        { x: 13, y: 14, tile: 'hide' }, { x: 19, y: 10, tile: 'hide' },
+        { x: 17, y: 10, tile: 'plant' }, { x: 11, y: 16, tile: 'plant' }
       ],
       lights: [
-        { x: 20, y: 11, r: 400, color: '#ffcf8a', intensity: 1 },
-        { x: 19, y: 20, r: 250, color: '#ffc37a', intensity: 0.75 },
-        { x: 32, y: 4, r: 250, color: '#ffb96b', intensity: 0.85 },
-        { x: 4, y: 3, r: 240, color: '#ffc98d', intensity: 0.8 },
-        { x: 3, y: 13, r: 200, color: '#a8c4ff', intensity: 0.6 },
-        { x: 32, y: 18.5, r: 280, color: '#ffcf8a', intensity: 0.85 },
-        { x: 8, y: 10.5, r: 190, color: '#d9b46a', intensity: 0.5 },
-        { x: 20, y: 15.5, r: 200, color: '#d9b46a', intensity: 0.45 }
+        { x: 11, y: 7, r: 380, color: '#ffcf8a', intensity: 1 },
+        { x: 5, y: 8, r: 170, color: '#ffc37a', intensity: 0.6 },
+        { x: 7, y: 14, r: 200, color: '#ffcf8a', intensity: 0.8 },
+        { x: 17, y: 13, r: 200, color: '#ffcf8a', intensity: 0.65 },
+        { x: 21, y: 9.5, r: 150, color: '#9fb8ff', intensity: 0.5 },
+        { x: 22, y: 5, r: 230, color: '#ffb96b', intensity: 0.85 }
       ],
       guards: [
-        { path: [[10, 12], [20.5, 12], [30, 12]], wait: 1.6, speed: 50, fov: 1.2, range: 330, name: 'Hall footman' },
-        { path: [[28.5, 18.5], [36, 18.5], [36, 19.5], [28.5, 19.5]], wait: 1.1, speed: 46, fov: 1.1, range: 300, name: 'Gallery guard' },
-        { path: [[4.5, 6.5]], wait: 2.4, speed: 0, fov: 1.0, range: 230, facing: 0.2, name: 'Butler' },
-        { path: [[34, 4], [31.5, 3.5], [35, 3]], type: 'target', wait: 2.4, speed: 24, fov: 0.9, range: 190, name: 'Lord Ambrose Vane' }
+        { path: [[6, 7], [15, 7]], wait: 1.5, speed: 46, fov: 1.2, range: 310, name: 'Hall footman' },
+        { path: [[15, 13], [22, 13]], wait: 1.2, speed: 50, fov: 1.15, range: 300, name: 'Gallery guard' },
+        { path: [[19.5, 6.5]], wait: 2, speed: 0, fov: 1.1, range: 230, facing: -2.0, name: 'Butler' },
+        { path: [[22, 4], [22, 6], [21, 5]], type: 'target', wait: 2.2, speed: 18, fov: 0.8, range: 170, name: 'Lord Ambrose Vane' }
       ],
       keys: [],
-      alarmSpawns: [{ path: [[19, 16], [19.5, 12]] }],
-      notes: [
-        { x: 19, y: 19, text: 'Crouch (C). Shadow and furniture hide you. Light does not.' },
-        { x: 20, y: 13, text: 'Stay behind a guard and press E for a silent takedown.' }
-      ],
-      briefTitle: 'One last favour',
-      line: 'The house is quiet. It should stay that way.'
+      alarmSpawns: [{ path: [[13, 13], [13, 9]] }, { path: [[22, 12], [22, 9]] }],
+      notes: []
     },
 
     {
-      id: 'service-stair', index: 1, env: 'manor', cols: 40, rows: 26, ambient: 0.09,
+      id: 'service-stair', index: 1, env: 'manor', cols: 26, rows: 18, ambient: 0.09,
       name: 'The Service Stair',
       place: 'Marlowe Estate — the servants\u2019 floor, 12:20 am',
-      target: { name: 'Doctor Edmund Rusk', title: 'Family physician, keeper of the ledger', note: 'Sleeps in the east suite. The door is locked from the corridor side.' },
-      brief: 'Rusk keeps the estate\u2019s second ledger — the one that names the men who paid for the fire. He has taken the east suite and locked it. The housekeeper\u2019s key card is on her desk in the staff room, and the linen pantry has a vent that reaches the suite.',
-      hint: 'The key card is in the staff room. From the pantry, crouch and slip into the vent.',
-      par: 260,
-      traps: [{ x: 14, y: 5.5, r: 80 }],
-      spawn: { x: 4, y: 21 }, exit: { x: 2, y: 22 }, targetSpawn: { x: 33, y: 6 },
+      target: { name: 'Doctor Edmund Rusk', title: 'Family physician, keeper of the ledger', note: 'Sleeps in the east suite, behind the landing watch.' },
+      brief: 'Rusk keeps the estate\u2019s second ledger — the one that names the men who paid for the fire. He has taken the east suite for the night.',
+      hint: 'The landing is watched. The suite has a front door and a crawl.',
+      par: 80,
+      traps: [{ x: 10, y: 5, r: 85 }],
+      spawn: { x: 5, y: 13 }, exit: { x: 4, y: 13 }, targetSpawn: { x: 23, y: 13 },
       rooms: [
-        { x: 2, y: 16, w: 10, h: 7, tile: 'floor' },
-        { x: 13, y: 19, w: 19, h: 3, tile: 'floor' },
-        { x: 33, y: 16, w: 5, h: 7, tile: 'floor' },
-        { x: 6, y: 9, w: 3, h: 7, tile: 'floor' },
-        { x: 2, y: 3, w: 26, h: 5, tile: 'carpet' },
-        { x: 29, y: 2, w: 9, h: 7, tile: 'carpet' }
+        { x: 4, y: 10, w: 8, h: 5, tile: 'floor' },
+        { x: 13, y: 10, w: 7, h: 5, tile: 'floor' },
+        { x: 4, y: 3, w: 21, h: 6, tile: 'carpet' },
+        { x: 21, y: 10, w: 4, h: 5, tile: 'carpet' }
       ],
       doors: [
-        { x: 12, y: 20 }, { x: 32, y: 20 }, { x: 7, y: 8 },
-        { x: 28, y: 5, type: 'locked', id: 'suite', label: 'The east suite' }
+        { x: 12, y: 12 }, { x: 7, y: 9 }, { x: 16, y: 9 },
+        { x: 20, y: 12 }, { x: 23, y: 9, type: 'vent' }
       ],
       props: [
-        { x: 3, y: 17, w: 3, h: 1, tile: 'low' },
-        { x: 10, y: 16, w: 2, h: 1, tile: 'tall' },
-        { x: 11, y: 21, tile: 'hide' },
-        { x: 33, y: 17, w: 1, h: 2, tile: 'tall' },
-        { x: 36, y: 21, w: 1, h: 1, tile: 'tall' },
-        { x: 35, y: 21, w: 2, h: 1, tile: 'low' },
-        { x: 19, y: 19, w: 2, h: 1, tile: 'low' },
-        { x: 20, y: 3, w: 3, h: 1, tile: 'low' },
-        { x: 3, y: 3, w: 3, h: 1, tile: 'low' },
-        { x: 24, y: 3, w: 2, h: 1, tile: 'tall' },
-        { x: 33, y: 2, w: 4, h: 3, tile: 'low' },
-        { x: 30, y: 7, w: 2, h: 1, tile: 'tall' },
-        { x: 36, y: 2, tile: 'hide' }, { x: 30, y: 6, tile: 'hide' },
-        { x: 3, y: 6, tile: 'plant' }, { x: 26, y: 4, tile: 'statue' }
+        { x: 8, y: 5, tile: 'tall' }, { x: 12, y: 5, tile: 'tall' }, { x: 16, y: 5, tile: 'tall' }, { x: 20, y: 5, tile: 'tall' },
+        { x: 4, y: 10, w: 2, h: 1, tile: 'low' },
+        { x: 9, y: 12, w: 1, h: 2, tile: 'low' },
+        { x: 14, y: 13, w: 2, h: 1, tile: 'low' },
+        { x: 22, y: 14, w: 2, h: 1, tile: 'low' },
+        { x: 24, y: 4, tile: 'hide' }, { x: 4, y: 8, tile: 'hide' },
+        { x: 19, y: 10, tile: 'hide' }, { x: 6, y: 3, tile: 'hide' },
+        { x: 24, y: 10, tile: 'plant' }, { x: 10, y: 8, tile: 'plant' }
       ],
       lights: [
-        { x: 5, y: 18.5, r: 190, color: '#ffcf8a', intensity: 0.7 },
-        { x: 16, y: 20, r: 200, color: '#ffcf8a', intensity: 0.75 },
-        { x: 28, y: 20, r: 200, color: '#ffcf8a', intensity: 0.7 },
-        { x: 35, y: 19, r: 170, color: '#9fb8ff', intensity: 0.5 },
-        { x: 7, y: 12, r: 150, color: '#c9b48a', intensity: 0.45 },
-        { x: 14, y: 5.5, r: 260, color: '#ffcf8a', intensity: 0.85 },
-        { x: 24, y: 5.5, r: 200, color: '#ffc98d', intensity: 0.6 },
-        { x: 33, y: 5, r: 240, color: '#ffbe7d', intensity: 0.85 }
+        { x: 10, y: 4, r: 380, color: '#ffcf8a', intensity: 1 },
+        { x: 6, y: 4, r: 170, color: '#ffc37a', intensity: 0.6 },
+        { x: 6, y: 13, r: 200, color: '#ffcf8a', intensity: 0.8 },
+        { x: 16, y: 12, r: 220, color: '#ffcf8a', intensity: 0.7 },
+        { x: 23, y: 12, r: 230, color: '#ffb96b', intensity: 0.85 },
+        { x: 22, y: 4, r: 190, color: '#9fb8ff', intensity: 0.5 }
       ],
       guards: [
-        { path: [[4, 18], [9, 18], [9, 21], [4, 21]], wait: 1.3, speed: 46, fov: 1.15, range: 300, name: 'Cook' },
-        { path: [[14, 20], [30, 20], [30, 19], [14, 19]], wait: 0.9, speed: 52, fov: 1.15, range: 310, name: 'Hall boy' },
-        { path: [[4, 5], [25, 5]], wait: 1.5, speed: 48, fov: 1.2, range: 320, name: 'Night watch' },
-        { path: [[31, 5]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: 3.14, name: 'Rusk\u2019s man' },
-        { path: [[33, 6], [31.5, 4], [35, 3.5]], type: 'target', wait: 2, speed: 22, fov: 0.85, range: 180, name: 'Doctor Edmund Rusk' }
+        { path: [[5, 11], [10, 11]], wait: 1.2, speed: 44, fov: 1.15, range: 290, name: 'Cook' },
+        { path: [[14, 11], [18, 11]], wait: 1.3, speed: 50, fov: 1.15, range: 300, name: 'Hall boy' },
+        { path: [[6, 6], [18, 6]], wait: 1.4, speed: 48, fov: 1.15, range: 330, name: 'Night watch' },
+        { path: [[21.5, 11.5]], wait: 2, speed: 0, fov: 1.1, range: 300, facing: 3.14, name: 'Rusk\u2019s man' },
+        { path: [[23, 13], [22, 12], [23, 11]], type: 'target', wait: 2, speed: 18, fov: 0.8, range: 170, name: 'Doctor Edmund Rusk' }
       ],
-      keys: [{ x: 4, y: 17.5, id: 'suite', label: 'Housekeeper\u2019s key card' }],
-      alarmSpawns: [{ path: [[13, 20], [28, 20]] }, { path: [[7, 10], [7, 5]] }],
-      notes: [
-        { x: 34, y: 18, text: 'A vent. Crouch, then walk into it. Guards cannot follow.' },
-        { x: 3, y: 18.5, text: 'The housekeeper\u2019s desk. Her key card opens the east suite.' }
-      ],
-      briefTitle: 'The second ledger',
-      line: 'Up the service stair. Mind the creak of the landing.'
+      keys: [],
+      alarmSpawns: [{ path: [[11, 12], [12, 7]] }, { path: [[17, 10], [17, 5]] }],
+      notes: []
     },
 
     {
-      id: 'table-for-two', index: 2, env: 'club', cols: 40, rows: 26, ambient: 0.085,
+      id: 'table-for-two', index: 2, env: 'club', cols: 26, rows: 18, ambient: 0.085,
       name: 'Table for Two',
       place: 'The Ivory Club — the main floor, 1:05 am',
-      target: { name: 'Silas Crane', title: 'Owner of the Ivory Club', note: 'Holds court in the private office above the stage. The office key hangs in the storeroom.' },
-      brief: 'Crane launders the Vesper money through the club and keeps the only copy of the transfer ledger in his office. The floor is loud enough to cover a whisper, but the staff know every face. Get the key from the storeroom, reach the office, and leave the way you came.',
-      hint: 'The office is locked. The key is in the storeroom, and there is a vent from the storeroom into the office.',
-      par: 280,
-      traps: [{ x: 14, y: 10, r: 95 }],
-      spawn: { x: 15, y: 23 }, exit: { x: 15, y: 23 }, targetSpawn: { x: 34, y: 6 },
+      target: { name: 'Silas Crane', title: 'Owner of the Ivory Club', note: 'Holds court in the private office above the stage.' },
+      brief: 'Crane launders the Vesper money through the club and keeps the only copy of the transfer ledger in his office. The floor is loud enough to cover a whisper.',
+      hint: 'The tables break low sight. Crane\u2019s bodyguard watches the office door.',
+      par: 85,
+      traps: [{ x: 11, y: 7, r: 85 }],
+      spawn: { x: 4, y: 15 }, exit: { x: 3, y: 15 }, targetSpawn: { x: 23, y: 5 },
       rooms: [
-        { x: 3, y: 8, w: 25, h: 13, tile: 'floor' },
-        { x: 9, y: 22, w: 13, h: 3, tile: 'carpet' },
-        { x: 29, y: 3, w: 9, h: 7, tile: 'carpet' },
-        { x: 29, y: 13, w: 9, h: 8, tile: 'floor' }
+        { x: 3, y: 12, w: 6, h: 5, tile: 'floor' },
+        { x: 3, y: 4, w: 17, h: 7, tile: 'floor' },
+        { x: 21, y: 3, w: 4, h: 4, tile: 'carpet' },
+        { x: 21, y: 8, w: 4, h: 4, tile: 'floor' }
       ],
       doors: [
-        { x: 15, y: 21 }, { x: 28, y: 9, type: 'locked', id: 'office', label: 'Crane\u2019s office' },
-        { x: 28, y: 16 }
+        { x: 6, y: 11 }, { x: 20, y: 5 }, { x: 20, y: 10 }, { x: 22, y: 7 }
       ],
       props: [
-        { x: 4, y: 8, w: 12, h: 1, tile: 'low' },
-        { x: 18, y: 8, w: 8, h: 1, tile: 'low' },
-        { x: 5, y: 11, w: 2, h: 2, tile: 'low' },
-        { x: 9, y: 11, w: 2, h: 2, tile: 'low' },
-        { x: 13, y: 12, w: 2, h: 2, tile: 'low' },
-        { x: 17, y: 11, w: 2, h: 2, tile: 'low' },
-        { x: 21, y: 12, w: 2, h: 2, tile: 'low' },
-        { x: 25, y: 11, w: 2, h: 2, tile: 'low' },
-        { x: 5, y: 16, w: 2, h: 2, tile: 'low' },
-        { x: 10, y: 17, w: 2, h: 2, tile: 'low' },
-        { x: 16, y: 17, w: 2, h: 2, tile: 'low' },
-        { x: 21, y: 16, w: 2, h: 2, tile: 'low' },
-        { x: 4, y: 19, tile: 'hide' }, { x: 26, y: 19, tile: 'hide' },
-        { x: 33, y: 4, w: 2, h: 1, tile: 'low' },
-        { x: 36, y: 3, w: 1, h: 2, tile: 'tall' },
-        { x: 29, y: 8, w: 1, h: 1, tile: 'hide' },
-        { x: 30, y: 14, w: 1, h: 3, tile: 'tall' },
-        { x: 34, y: 15, w: 2, h: 1, tile: 'low' },
-        { x: 37, y: 18, w: 1, h: 2, tile: 'tall' },
-        { x: 25, y: 8, tile: 'plant' }, { x: 4, y: 19, w: 2, h: 1, tile: 'carpet' }
+        { x: 3, y: 4, w: 2, h: 1, tile: 'low' },
+        { x: 5, y: 6, w: 2, h: 1, tile: 'low' }, { x: 9, y: 6, w: 2, h: 1, tile: 'low' },
+        { x: 13, y: 6, w: 2, h: 1, tile: 'low' }, { x: 17, y: 6, w: 2, h: 1, tile: 'low' },
+        { x: 5, y: 9, w: 2, h: 1, tile: 'low' }, { x: 9, y: 9, w: 2, h: 1, tile: 'low' },
+        { x: 13, y: 9, w: 2, h: 1, tile: 'low' }, { x: 17, y: 9, w: 2, h: 1, tile: 'low' },
+        { x: 21, y: 8, w: 1, h: 1, tile: 'tall' }, { x: 24, y: 10, w: 1, h: 2, tile: 'tall' },
+        { x: 22, y: 3, w: 2, h: 1, tile: 'low' },
+        { x: 3, y: 10, tile: 'hide' }, { x: 19, y: 4, tile: 'hide' },
+        { x: 23, y: 11, tile: 'hide' }, { x: 8, y: 12, tile: 'hide' },
+        { x: 4, y: 12, tile: 'plant' }, { x: 3, y: 7, tile: 'statue' }
       ],
       lights: [
-        { x: 14, y: 10, r: 360, color: '#ffb074', intensity: 1 },
-        { x: 8, y: 9, r: 200, color: '#ffcf8a', intensity: 0.8 },
-        { x: 22, y: 9, r: 230, color: '#ff9c7a', intensity: 0.7 },
-        { x: 15, y: 23, r: 170, color: '#ffcf8a', intensity: 0.65 },
-        { x: 33, y: 6, r: 190, color: '#ffbe7d', intensity: 0.85 },
-        { x: 33, y: 17, r: 170, color: '#9fb8ff', intensity: 0.5 },
-        { x: 6, y: 19, r: 220, color: '#ffcf8a', intensity: 0.55 },
-        { x: 20, y: 19, r: 220, color: '#ffcf8a', intensity: 0.5 },
-        { x: 25, y: 10, r: 200, color: '#ffb074', intensity: 0.45 }
+        { x: 11, y: 7, r: 380, color: '#ffb074', intensity: 1 },
+        { x: 5, y: 5, r: 180, color: '#ffcf8a', intensity: 0.7 },
+        { x: 17, y: 5, r: 190, color: '#ff9c7a', intensity: 0.6 },
+        { x: 5, y: 14, r: 180, color: '#ffcf8a', intensity: 0.75 },
+        { x: 23, y: 4, r: 220, color: '#ffbe7d', intensity: 0.85 },
+        { x: 23, y: 9, r: 170, color: '#9fb8ff', intensity: 0.5 }
       ],
       guards: [
-        { path: [[6, 13], [10, 17], [20, 17], [25, 13], [20, 9.5], [8, 9.5]], wait: 1.1, speed: 52, fov: 1.15, range: 310, name: 'Floor manager' },
-        { path: [[22, 10.5], [14, 9.5], [7, 10.5], [6, 15.5]], wait: 1.6, speed: 46, fov: 1.1, range: 290, name: 'Barman' },
-        { path: [[33, 8]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: -1.57, name: 'Crane\u2019s bodyguard', elite: true },
-        { path: [[30, 18], [36, 18], [36, 14], [30, 14]], wait: 1, speed: 48, fov: 1.15, range: 300, name: 'Storeroom hand' },
-        { path: [[34, 6], [31.5, 5], [34, 4]], type: 'target', wait: 2.2, speed: 22, fov: 0.85, range: 180, name: 'Silas Crane' }
+        { path: [[5, 4], [18, 4]], wait: 1.3, speed: 50, fov: 1.15, range: 320, name: 'Floor manager' },
+        { path: [[5, 10], [18, 10]], wait: 1.1, speed: 48, fov: 1.1, range: 300, name: 'Barman' },
+        { path: [[22.5, 4.5]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: 3.14, name: 'Crane\u2019s bodyguard', elite: true },
+        { path: [[22, 9], [23, 10]], wait: 1.4, speed: 42, fov: 1.1, range: 280, name: 'Storeroom hand' },
+        { path: [[23, 5], [22, 4], [23, 6]], type: 'target', wait: 2.2, speed: 18, fov: 0.8, range: 170, name: 'Silas Crane' }
       ],
-      keys: [{ x: 36, y: 18, id: 'office', label: 'Office key' }],
-      alarmSpawns: [{ path: [[15, 22], [15, 14]] }, { path: [[28, 16], [25, 14]] }],
-      notes: [
-        { x: 15, y: 22, text: 'The front door. It is also the way out.' },
-        { x: 32, y: 17, text: 'Storeroom. The office key hangs by the shelves.' }
-      ],
-      briefTitle: 'A table for one',
-      line: 'Mind the floor. Everyone here knows everyone.'
+      keys: [],
+      alarmSpawns: [{ path: [[6, 13], [6, 7]] }, { path: [[19, 10], [16, 10]] }],
+      notes: []
     },
 
     {
-      id: 'backstage', index: 3, env: 'club', cols: 40, rows: 26, ambient: 0.08,
+      id: 'backstage', index: 3, env: 'club', cols: 26, rows: 18, ambient: 0.08,
       name: 'Backstage',
       place: 'The Ivory Club — beneath the stage, 1:40 am',
       target: { name: 'Mister Fenn', title: 'Stage manager, keeper of the books', note: 'Locked in the star\u2019s dressing room with two of Crane\u2019s men.' },
-      brief: 'Fenn moved Crane\u2019s papers below the stage when the raid was announced. The dressing room is guarded by two men and locked from the corridor. The prop room has the key. The boiler room is a dead end unless you use the crawl.',
-      hint: 'Take the key from the prop room. Two bodyguards face the dressing-room door — smoke them or go through the crawl.',
-      par: 300,
-      traps: [{ x: 20, y: 11, r: 75 }],
-      spawn: { x: 3, y: 21 }, exit: { x: 3, y: 21 }, targetSpawn: { x: 34, y: 6 },
+      brief: 'Fenn moved Crane\u2019s papers below the stage when the raid was announced. Two men face the dressing-room door. The vent behind them does not.',
+      hint: 'Two men face the door. The vent comes up behind them, and the rig will drop on them.',
+      par: 85,
+      traps: [{ x: 21, y: 9, r: 80 }],
+      spawn: { x: 4, y: 15 }, exit: { x: 3, y: 15 }, targetSpawn: { x: 21, y: 4 },
       rooms: [
-        { x: 3, y: 19, w: 24, h: 3, tile: 'floor' },
-        { x: 28, y: 17, w: 9, h: 7, tile: 'floor' },
-        { x: 3, y: 14, w: 7, h: 4, tile: 'floor' },
-        { x: 12, y: 13, w: 3, h: 6, tile: 'floor' },
-        { x: 12, y: 10, w: 22, h: 3, tile: 'floor' },
-        { x: 28, y: 3, w: 9, h: 6, tile: 'carpet' }
+        { x: 3, y: 13, w: 6, h: 4, tile: 'floor' },
+        { x: 10, y: 12, w: 14, h: 4, tile: 'floor' },
+        { x: 10, y: 7, w: 5, h: 4, tile: 'floor' },
+        { x: 16, y: 7, w: 9, h: 4, tile: 'floor' },
+        { x: 18, y: 3, w: 7, h: 3, tile: 'carpet' }
       ],
       doors: [
-        { x: 6, y: 18 }, { x: 27, y: 20 }, { x: 33, y: 9, type: 'locked', id: 'dressing', label: 'The star\u2019s dressing room' }
+        { x: 9, y: 14 }, { x: 12, y: 11 }, { x: 15, y: 9 },
+        { x: 21, y: 6 }, { x: 24, y: 6, type: 'vent' }
       ],
       props: [
-        { x: 4, y: 14, w: 2, h: 1, tile: 'tall' },
-        { x: 8, y: 15, w: 1, h: 2, tile: 'tall' },
-        { x: 22, y: 10, w: 2, h: 1, tile: 'low' },
-        { x: 17, y: 12, tile: 'hide' },
-        { x: 3, y: 21, tile: 'hide' },
-        { x: 28, y: 17, w: 1, h: 2, tile: 'tall' },
-        { x: 31, y: 17, w: 2, h: 1, tile: 'low' },
-        { x: 30, y: 23, w: 1, h: 1, tile: 'tall' },
-        { x: 36, y: 9, w: 1, h: 8, tile: 'vent' },
-        { x: 29, y: 3, w: 1, h: 3, tile: 'tall' },
-        { x: 33, y: 3, w: 3, h: 1, tile: 'low' },
-        { x: 36, y: 6, tile: 'hide' },
-        { x: 20, y: 19, w: 2, h: 1, tile: 'low' },
-        { x: 10, y: 19, tile: 'plant' }, { x: 30, y: 9, tile: 'statue' }
+        { x: 10, y: 7, w: 1, h: 1, tile: 'tall' }, { x: 14, y: 7, w: 1, h: 1, tile: 'tall' },
+        { x: 11, y: 10, w: 1, h: 1, tile: 'low' },
+        { x: 16, y: 7, w: 2, h: 1, tile: 'low' },
+        { x: 23, y: 10, w: 1, h: 1, tile: 'low' },
+        { x: 11, y: 15, w: 2, h: 1, tile: 'low' }, { x: 22, y: 12, w: 1, h: 1, tile: 'low' },
+        { x: 22, y: 3, w: 2, h: 1, tile: 'low' },
+        { x: 24, y: 5, tile: 'hide' }, { x: 18, y: 7, tile: 'hide' },
+        { x: 24, y: 7, tile: 'hide' }, { x: 8, y: 16, tile: 'hide' },
+        { x: 20, y: 12, tile: 'plant' }, { x: 13, y: 12, tile: 'statue' }
       ],
       lights: [
-        { x: 8, y: 20, r: 210, color: '#ffcf8a', intensity: 0.7 },
-        { x: 20, y: 20, r: 220, color: '#ffcf8a', intensity: 0.7 },
-        { x: 5, y: 15.5, r: 160, color: '#ff8a5e', intensity: 0.6 },
-        { x: 13, y: 16, r: 120, color: '#c9b48a', intensity: 0.35 },
-        { x: 20, y: 11, r: 190, color: '#ffcf8a', intensity: 0.55 },
-        { x: 32, y: 19, r: 180, color: '#9fb8ff', intensity: 0.5 },
-        { x: 33, y: 6, r: 220, color: '#ffbe7d', intensity: 0.8 },
-        { x: 18, y: 21, r: 200, color: '#ffcf8a', intensity: 0.5 }
+        { x: 20, y: 8, r: 310, color: '#ffcf8a', intensity: 0.95 },
+        { x: 16, y: 14, r: 230, color: '#ffcf8a', intensity: 0.7 },
+        { x: 12, y: 8, r: 180, color: '#ff8a5e', intensity: 0.6 },
+        { x: 21, y: 4, r: 230, color: '#ffbe7d', intensity: 0.85 },
+        { x: 5, y: 14, r: 170, color: '#ffcf8a', intensity: 0.6 },
+        { x: 21, y: 13, r: 170, color: '#9fb8ff', intensity: 0.45 }
       ],
       guards: [
-        { path: [[5, 20], [10, 20], [10, 19.3], [5, 19.3]], wait: 1.2, speed: 46, fov: 1.15, range: 300, name: 'Doorman' },
-        { path: [[15, 20], [25, 20], [25, 19.3], [15, 19.3]], wait: 0.9, speed: 54, fov: 1.15, range: 310, name: 'Bouncer' },
-        { path: [[14, 11], [26, 11]], wait: 1.4, speed: 50, fov: 1.2, range: 320, name: 'Stage hand' },
-        { path: [[30, 18], [35, 18], [35, 21], [30, 21]], wait: 1.3, speed: 44, fov: 1.1, range: 280, name: 'Prop hand' },
-        { path: [[31, 8]], wait: 2, speed: 0, fov: 1.2, range: 310, facing: 1.57, name: 'Fenn\u2019s first man', elite: true },
-        { path: [[34, 8]], wait: 2, speed: 0, fov: 1.2, range: 310, facing: 1.57, name: 'Fenn\u2019s second man', elite: true },
-        { path: [[33, 5], [31, 6], [35, 4]], type: 'target', wait: 2, speed: 20, fov: 0.85, range: 170, name: 'Mister Fenn' }
+        { path: [[11, 13], [22, 13]], wait: 1.2, speed: 48, fov: 1.15, range: 310, name: 'Doorman' },
+        { path: [[11, 14], [22, 14]], wait: 1.4, speed: 50, fov: 1.15, range: 300, name: 'Bouncer' },
+        { path: [[20, 8]], wait: 2, speed: 0, fov: 1.2, range: 310, facing: -1.57, name: 'Fenn\u2019s first man', elite: true },
+        { path: [[22, 8]], wait: 2, speed: 0, fov: 1.2, range: 310, facing: -1.57, name: 'Fenn\u2019s second man', elite: true },
+        { path: [[21, 4], [19, 4], [22, 5]], type: 'target', wait: 1.8, speed: 18, fov: 0.8, range: 170, name: 'Mister Fenn' }
       ],
-      keys: [{ x: 36, y: 22, id: 'dressing', label: 'Dressing room key' }],
-      alarmSpawns: [{ path: [[8, 20], [8, 14]] }, { path: [[27, 20], [27, 15]] }],
-      notes: [
-        { x: 3, y: 20, text: 'The stage door. Your way out, and the only way in.' },
-        { x: 34, y: 21, text: 'The prop room. The dressing room key is on the crate.' }
-      ],
-      briefTitle: 'Below the stage',
-      line: 'Two men face the door. Neither expects the smoke.'
+      keys: [],
+      alarmSpawns: [{ path: [[6, 14], [6, 9]] }, { path: [[16, 13], [16, 9]] }],
+      notes: []
     },
 
     {
-      id: 'fifth-balcony', index: 4, env: 'opera', cols: 40, rows: 26, ambient: 0.075,
+      id: 'fifth-balcony', index: 4, env: 'opera', cols: 26, rows: 18, ambient: 0.075,
       name: 'The Fifth Balcony',
       place: 'The Winter Palace — the fifth balcony, 9:15 pm',
       target: { name: 'Countess Ilse Varga', title: 'Patron of the Winter Palace', note: 'Watches the second act from the royal box, one guard at the curtain.' },
-      brief: 'The Countess signed the order that emptied the Vesper house before the fire. She never misses the second act. Reach the royal box during the aria \u2014 the orchestra covers a great deal \u2014 and be off the balcony before the interval.',
-      hint: 'The royal box is on the fifth balcony. The foyer stair is exposed; the east stair is not.',
-      par: 320,
-      traps: [{ x: 22, y: 13, r: 80 }],
-      spawn: { x: 6, y: 22 }, exit: { x: 6, y: 22 }, targetSpawn: { x: 35, y: 6 },
+      brief: 'The Countess signed the order that emptied the Vesper house before the fire. She never misses the second act.',
+      hint: 'The balcony walk is one long cone. Cross it between the pillars, or take the stair.',
+      par: 90,
+      traps: [{ x: 14, y: 10, r: 85 }],
+      spawn: { x: 4, y: 15 }, exit: { x: 3, y: 15 }, targetSpawn: { x: 21, y: 4 },
       rooms: [
-        { x: 4, y: 18, w: 16, h: 6, tile: 'carpet' },
-        { x: 22, y: 18, w: 16, h: 6, tile: 'carpet' },
-        { x: 20, y: 20, w: 2, h: 2, tile: 'carpet' },
-        { x: 4, y: 11, w: 5, h: 7, tile: 'floor' },
-        { x: 10, y: 11, w: 28, h: 3, tile: 'floor' },
-        { x: 36, y: 14, w: 2, h: 4, tile: 'floor' },
-        { x: 10, y: 4, w: 6, h: 6, tile: 'carpet' },
-        { x: 18, y: 4, w: 6, h: 6, tile: 'carpet' },
-        { x: 26, y: 4, w: 6, h: 6, tile: 'carpet' },
-        { x: 33, y: 4, w: 5, h: 6, tile: 'carpet' }
+        { x: 3, y: 13, w: 7, h: 4, tile: 'carpet' },
+        { x: 3, y: 9, w: 20, h: 3, tile: 'carpet' },
+        { x: 20, y: 13, w: 4, h: 3, tile: 'floor' },
+        { x: 18, y: 3, w: 6, h: 5, tile: 'carpet' }
       ],
       doors: [
-        { x: 9, y: 12 }, { x: 12, y: 10 }, { x: 20, y: 10 }, { x: 28, y: 10 },
-        { x: 34, y: 10, type: 'locked', id: 'royal', label: 'The royal box' }
+        { x: 5, y: 12 }, { x: 21, y: 12 }, { x: 20, y: 8 }
       ],
       props: [
-        { x: 5, y: 18, w: 4, h: 1, tile: 'low' },
-        { x: 14, y: 18, w: 4, h: 1, tile: 'low' },
-        { x: 24, y: 18, w: 4, h: 1, tile: 'low' },
-        { x: 33, y: 18, w: 4, h: 1, tile: 'low' },
-        { x: 10, y: 11, w: 1, h: 1, tile: 'tall' },
-        { x: 22, y: 11, w: 1, h: 1, tile: 'tall' },
-        { x: 30, y: 11, w: 1, h: 1, tile: 'tall' },
-        { x: 5, y: 15, w: 3, h: 1, tile: 'low' },
-        { x: 12, y: 5, w: 2, h: 2, tile: 'low' },
-        { x: 20, y: 5, w: 2, h: 2, tile: 'low' },
-        { x: 28, y: 5, w: 2, h: 2, tile: 'low' },
-        { x: 34, y: 4, w: 3, h: 1, tile: 'low' },
-        { x: 33, y: 8, w: 1, h: 1, tile: 'hide' },
-        { x: 11, y: 8, tile: 'hide' }, { x: 19, y: 8, tile: 'hide' }, { x: 27, y: 8, tile: 'hide' },
-        { x: 11, y: 13, w: 1, h: 1, tile: 'hide' },
-        { x: 33, y: 15, tile: 'hide' },
-        { x: 5, y: 21, tile: 'plant' }, { x: 36, y: 21, tile: 'plant' },
-        { x: 12, y: 12, w: 8, h: 1, tile: 'carpet' }
+        { x: 6, y: 9, tile: 'tall' }, { x: 10, y: 9, tile: 'tall' },
+        { x: 14, y: 9, tile: 'tall' }, { x: 18, y: 9, tile: 'tall' },
+        { x: 8, y: 11, tile: 'tall' }, { x: 12, y: 11, tile: 'tall' },
+        { x: 16, y: 11, tile: 'tall' }, { x: 20, y: 11, tile: 'tall' },
+        { x: 3, y: 13, w: 2, h: 1, tile: 'low' },
+        { x: 23, y: 15, w: 1, h: 1, tile: 'low' },
+        { x: 19, y: 3, w: 3, h: 1, tile: 'low' },
+        { x: 3, y: 10, tile: 'hide' }, { x: 22, y: 13, tile: 'hide' },
+        { x: 21, y: 7, tile: 'hide' }, { x: 9, y: 15, tile: 'hide' },
+        { x: 6, y: 15, tile: 'plant' }, { x: 19, y: 15, tile: 'statue' }
       ],
       lights: [
-        { x: 12, y: 21, r: 260, color: '#a9c4e6', intensity: 0.55 },
-        { x: 30, y: 21, r: 260, color: '#a9c4e6', intensity: 0.5 },
-        { x: 6.5, y: 14, r: 160, color: '#c9b48a', intensity: 0.4 },
-        { x: 16, y: 12, r: 210, color: '#ffd9a0', intensity: 0.55 },
-        { x: 26, y: 12, r: 210, color: '#ffd9a0', intensity: 0.55 },
-        { x: 12.5, y: 8, r: 170, color: '#ffcf8a', intensity: 0.6 },
-        { x: 21, y: 8, r: 170, color: '#ffcf8a', intensity: 0.6 },
-        { x: 29, y: 8, r: 170, color: '#ffcf8a', intensity: 0.55 },
-        { x: 35, y: 6, r: 230, color: '#ffb46b', intensity: 0.9 },
-        { x: 37, y: 16, r: 150, color: '#9fb8ff', intensity: 0.45 },
-        { x: 8, y: 22, r: 230, color: '#a9c4e6', intensity: 0.45 },
-        { x: 28, y: 22, r: 230, color: '#a9c4e6', intensity: 0.4 },
-        { x: 22, y: 13, r: 190, color: '#ffd9a0', intensity: 0.4 }
+        { x: 7, y: 10, r: 300, color: '#ffd9a0', intensity: 0.85 },
+        { x: 17, y: 10, r: 300, color: '#ffd9a0', intensity: 0.85 },
+        { x: 5, y: 15, r: 190, color: '#a9c4e6', intensity: 0.55 },
+        { x: 21, y: 4, r: 250, color: '#ffb46b', intensity: 0.9 },
+        { x: 22, y: 15, r: 150, color: '#9fb8ff', intensity: 0.45 }
       ],
       guards: [
-        { path: [[6, 20], [18, 20]], wait: 1.4, speed: 44, fov: 1.15, range: 300, name: 'Foyer steward' },
-        { path: [[24, 21], [36, 21], [36, 20], [24, 20]], wait: 1, speed: 48, fov: 1.15, range: 300, name: 'Cloakroom girl' },
-        { path: [[12, 12], [22, 12], [32, 12]], wait: 1.3, speed: 50, fov: 1.2, range: 330, name: 'Balcony usher' },
-        { path: [[31, 5]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: -1.57, name: 'The Countess\u2019s man', elite: true },
-        { path: [[35, 6], [34, 8], [36, 8]], type: 'target', wait: 2.6, speed: 18, fov: 0.85, range: 170, name: 'Countess Ilse Varga' }
-      ],
-      keys: [{ x: 21, y: 7, id: 'royal', label: 'Box key' }],
-      alarmSpawns: [{ path: [[6, 19], [6, 12]] }, { path: [[30, 20], [30, 12]] }],
-      notes: [
-        { x: 6, y: 21, text: 'The foyer. The performance is loud; the stair is not.' },
-        { x: 21, y: 5, text: 'The box key. It opens the royal box.' }
-      ],
-      briefTitle: 'Second act',
-      line: 'The aria lasts four minutes. Use them.'
-    },
-
-    {
-      id: 'dressing-room', index: 5, env: 'opera', cols: 40, rows: 26, ambient: 0.07,
-      name: 'The Dressing Room',
-      place: 'The Winter Palace — backstage, 10:05 pm',
-      target: { name: 'Baron Otto Hess', title: 'The Palace\u2019s paymaster', note: 'Waits in the star\u2019s dressing room with two men at the door. The room has no window.' },
-      brief: 'Hess paid the arsonists and kept a receipt. He is in the star\u2019s dressing room, behind two men who never turn their backs. The corridor is patrolled; the crawl beneath it is not. Smoke, or the crawl, or both.',
-      hint: 'Two guards face the only door. Drop smoke and move, or take the crawl along the south wall.',
-      par: 340,
-      traps: [{ x: 10, y: 13, r: 80 }],
-      spawn: { x: 5, y: 21 }, exit: { x: 5, y: 21 }, targetSpawn: { x: 33, y: 19 },
-      rooms: [
-        { x: 4, y: 4, w: 20, h: 6, tile: 'floor' },
-        { x: 6, y: 10, w: 16, h: 2, tile: 'floor' },
-        { x: 4, y: 12, w: 32, h: 4, tile: 'floor' },
-        { x: 4, y: 17, w: 10, h: 6, tile: 'floor' },
-        { x: 16, y: 17, w: 9, h: 6, tile: 'floor' },
-        { x: 28, y: 17, w: 10, h: 5, tile: 'carpet' },
-        { x: 11, y: 23, w: 26, h: 1, tile: 'vent' }
-      ],
-      doors: [
-        { x: 32, y: 16 }, { x: 8, y: 16 }, { x: 20, y: 16 },
-        { x: 12, y: 22, type: 'vent' }, { x: 36, y: 22, type: 'vent' }
-      ],
-      props: [
-        { x: 5, y: 4, w: 3, h: 1, tile: 'low' },
-        { x: 12, y: 4, w: 2, h: 1, tile: 'tall' },
-        { x: 18, y: 4, w: 2, h: 1, tile: 'tall' },
-        { x: 21, y: 6, w: 2, h: 2, tile: 'low' },
-        { x: 6, y: 12, w: 1, h: 1, tile: 'tall' },
-        { x: 14, y: 13, w: 1, h: 1, tile: 'tall' },
-        { x: 22, y: 12, w: 1, h: 1, tile: 'tall' },
-        { x: 30, y: 13, w: 1, h: 1, tile: 'tall' },
-        { x: 5, y: 18, w: 2, h: 1, tile: 'low' },
-        { x: 8, y: 20, w: 2, h: 1, tile: 'low' },
-        { x: 17, y: 18, w: 2, h: 1, tile: 'low' },
-        { x: 21, y: 21, w: 2, h: 1, tile: 'low' },
-        { x: 29, y: 18, w: 2, h: 1, tile: 'low' },
-        { x: 35, y: 17, w: 1, h: 2, tile: 'tall' },
-        { x: 13, y: 20, tile: 'hide' }, { x: 23, y: 18, tile: 'hide' }, { x: 30, y: 21, tile: 'hide' },
-        { x: 4, y: 21, tile: 'plant' }, { x: 37, y: 16, tile: 'statue' }
-      ],
-      lights: [
-        { x: 14, y: 7, r: 280, color: '#ffd9a0', intensity: 0.7 },
-        { x: 14, y: 15, r: 250, color: '#c9b48a', intensity: 0.5 },
-        { x: 8, y: 19, r: 180, color: '#ffcf8a', intensity: 0.55 },
-        { x: 20, y: 20, r: 180, color: '#ffcf8a', intensity: 0.5 },
-        { x: 32, y: 19, r: 240, color: '#ffb46b', intensity: 0.85 },
-        { x: 22, y: 8, r: 200, color: '#a9c4e6', intensity: 0.4 },
-        { x: 10, y: 13, r: 200, color: '#ffcf8a', intensity: 0.45 },
-        { x: 24, y: 20, r: 200, color: '#ffcf8a', intensity: 0.45 }
-      ],
-      guards: [
-        { path: [[6, 13], [20, 13], [33, 13]], wait: 1.2, speed: 50, fov: 1.2, range: 320, name: 'Corridor man' },
-        { path: [[28, 13], [18, 14], [6, 14]], wait: 1.4, speed: 48, fov: 1.15, range: 310, name: 'Corridor man' },
-        { path: [[5, 19], [11, 19], [11, 21], [5, 21]], wait: 1.2, speed: 44, fov: 1.15, range: 290, name: 'Prop hand' },
-        { path: [[22, 8], [12, 8]], wait: 1.6, speed: 46, fov: 1.2, range: 320, name: 'Stage hand' },
-        { path: [[31, 20]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Hess\u2019s first man', elite: true },
-        { path: [[33, 20]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Hess\u2019s second man', elite: true },
-        { path: [[33, 17], [31, 18], [35, 18]], type: 'target', wait: 1.8, speed: 18, fov: 0.9, range: 180, name: 'Baron Otto Hess' }
+        { path: [[4, 14], [8, 14]], wait: 1.3, speed: 44, fov: 1.15, range: 290, name: 'Foyer steward' },
+        { path: [[5, 10], [19, 10]], wait: 1.6, speed: 46, fov: 1.05, range: 380, name: 'Balcony usher' },
+        { path: [[21.5, 14.5]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: -1.57, name: 'Stair guard' },
+        { path: [[19.5, 6.5]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: 1.57, name: 'The Countess\u2019s man', elite: true },
+        { path: [[21, 4], [22, 5], [21, 6]], type: 'target', wait: 2.6, speed: 16, fov: 0.8, range: 170, name: 'Countess Ilse Varga' }
       ],
       keys: [],
-      alarmSpawns: [{ path: [[4, 15], [20, 15]] }, { path: [[36, 15], [28, 15]] }],
-      notes: [
-        { x: 5, y: 20, text: 'The stage door. Out the way you came.' },
-        { x: 12, y: 23, text: 'A crawl. Crouch and follow it past the corridor.' }
-      ],
-      briefTitle: 'The paymaster',
-      line: 'Two men. One door. No windows.'
+      alarmSpawns: [{ path: [[6, 13], [6, 10]] }, { path: [[21, 14], [21, 10]] }],
+      notes: []
     },
 
     {
-      id: 'curtain-call', index: 6, env: 'opera', cols: 44, rows: 28, ambient: 0.065,
+      id: 'dressing-room', index: 5, env: 'opera', cols: 26, rows: 18, ambient: 0.07,
+      name: 'The Dressing Room',
+      place: 'The Winter Palace — backstage, 10:05 pm',
+      target: { name: 'Baron Otto Hess', title: 'The Palace\u2019s paymaster', note: 'Waits in the star\u2019s dressing room with two men at the door.' },
+      brief: 'Hess paid the arsonists and kept a receipt. He is in the star\u2019s dressing room, behind two men who never turn their backs.',
+      hint: 'Two men face the door. The crawl along the wall comes up behind them.',
+      par: 85,
+      traps: [{ x: 18, y: 9, r: 80 }],
+      spawn: { x: 4, y: 15 }, exit: { x: 3, y: 15 }, targetSpawn: { x: 21, y: 6 },
+      rooms: [
+        { x: 3, y: 13, w: 6, h: 4, tile: 'floor' },
+        { x: 10, y: 11, w: 14, h: 4, tile: 'floor' },
+        { x: 13, y: 4, w: 11, h: 6, tile: 'floor' }
+      ],
+      doors: [
+        { x: 9, y: 13 }, { x: 18, y: 10 },
+        { x: 22, y: 10, type: 'vent' }, { x: 23, y: 10, type: 'vent' }
+      ],
+      props: [
+        { x: 14, y: 4, w: 2, h: 1, tile: 'low' }, { x: 21, y: 4, w: 2, h: 1, tile: 'low' },
+        { x: 13, y: 6, w: 1, h: 1, tile: 'tall' }, { x: 20, y: 8, w: 1, h: 1, tile: 'tall' },
+        { x: 11, y: 14, w: 2, h: 1, tile: 'low' }, { x: 21, y: 11, w: 2, h: 1, tile: 'low' },
+        { x: 23, y: 9, tile: 'hide' }, { x: 13, y: 8, tile: 'hide' },
+        { x: 14, y: 14, tile: 'hide' }, { x: 22, y: 13, tile: 'hide' },
+        { x: 4, y: 14, tile: 'plant' }, { x: 23, y: 5, tile: 'statue' }
+      ],
+      lights: [
+        { x: 18, y: 6, r: 320, color: '#ffd9a0', intensity: 0.85 },
+        { x: 16, y: 13, r: 240, color: '#c9b48a', intensity: 0.6 },
+        { x: 5, y: 14, r: 180, color: '#ffcf8a', intensity: 0.6 },
+        { x: 21, y: 13, r: 180, color: '#9fb8ff', intensity: 0.45 }
+      ],
+      guards: [
+        { path: [[11, 12], [22, 12]], wait: 1.2, speed: 50, fov: 1.2, range: 320, name: 'Corridor man' },
+        { path: [[22, 13], [11, 13]], wait: 1.4, speed: 48, fov: 1.15, range: 300, name: 'Corridor man' },
+        { path: [[16, 9]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 0.7, name: 'Hess\u2019s first man', elite: true },
+        { path: [[20, 9]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 2.4, name: 'Hess\u2019s second man', elite: true },
+        { path: [[21, 6], [19, 6], [22, 7]], type: 'target', wait: 1.8, speed: 16, fov: 0.8, range: 170, name: 'Baron Otto Hess' }
+      ],
+      keys: [],
+      alarmSpawns: [{ path: [[5, 15], [18, 12]] }, { path: [[23, 12], [18, 12]] }],
+      notes: []
+    },
+
+    {
+      id: 'curtain-call', index: 6, env: 'opera', cols: 26, rows: 18, ambient: 0.065,
       name: 'Curtain Call',
       place: 'The Winter Palace — the manager\u2019s floor, 11:50 pm',
       target: { name: 'The Impresario', title: 'Director of the Winter Palace', note: 'Barricaded in the manager\u2019s office with his private guard. He has already called the police.' },
-      brief: 'The Impresario is the last name on the ledger and the first to know you are coming. His office sits above the gallery, behind a locked door. The house is awake: four men on the floor, two at his door, and an alarm that brings more. Kill him, take the ledger, and get out through the entrance hall.',
-      hint: 'The manager\u2019s key is in the archive. The alarm brings three more men \u2014 do not let it ring.',
-      par: 420,
-      traps: [{ x: 16, y: 16, r: 85 }, { x: 36, y: 7, r: 70 }],
-      spawn: { x: 6, y: 24 }, exit: { x: 6, y: 24 }, targetSpawn: { x: 36, y: 7 },
+      brief: 'The Impresario is the last name on the ledger and the first to know you are coming. His office sits above the gallery, and the house is awake.',
+      hint: 'Two routes into the office, two lamps, five men. Start the alarm and the job gets worse, not lost.',
+      par: 95,
+      traps: [{ x: 11, y: 9, r: 85 }, { x: 21, y: 4, r: 70 }],
+      spawn: { x: 4, y: 15 }, exit: { x: 3, y: 15 }, targetSpawn: { x: 21, y: 3 },
       rooms: [
-        { x: 5, y: 21, w: 14, h: 5, tile: 'carpet' },
-        { x: 21, y: 21, w: 16, h: 5, tile: 'carpet' },
-        { x: 19, y: 23, w: 2, h: 2, tile: 'carpet' },
-        { x: 5, y: 14, w: 4, h: 7, tile: 'floor' },
-        { x: 10, y: 15, w: 21, h: 3, tile: 'floor' },
-        { x: 32, y: 15, w: 3, h: 2, tile: 'floor' },
-        { x: 35, y: 14, w: 4, h: 7, tile: 'floor' },
-        { x: 14, y: 12, w: 4, h: 3, tile: 'floor' },
-        { x: 12, y: 9, w: 18, h: 3, tile: 'floor' },
-        { x: 5, y: 4, w: 7, h: 7, tile: 'floor' },
-        { x: 31, y: 4, w: 10, h: 7, tile: 'carpet' },
-        { x: 29, y: 5, w: 1, h: 4, tile: 'floor' }
+        { x: 3, y: 12, w: 8, h: 5, tile: 'carpet' },
+        { x: 3, y: 8, w: 20, h: 3, tile: 'carpet' },
+        { x: 13, y: 4, w: 4, h: 3, tile: 'floor' },
+        { x: 18, y: 2, w: 7, h: 5, tile: 'carpet' }
       ],
       doors: [
-        { x: 9, y: 16 }, { x: 36, y: 20 },
-        { x: 30, y: 6, type: 'locked', id: 'manager', label: 'The manager\u2019s office' }
+        { x: 6, y: 11 }, { x: 14, y: 7 }, { x: 20, y: 7 }, { x: 17, y: 5 }
       ],
       props: [
-        { x: 6, y: 21, w: 3, h: 1, tile: 'low' },
-        { x: 13, y: 21, w: 3, h: 1, tile: 'low' },
-        { x: 23, y: 21, w: 3, h: 1, tile: 'low' },
-        { x: 32, y: 21, w: 3, h: 1, tile: 'low' },
-        { x: 12, y: 15, w: 1, h: 1, tile: 'tall' },
-        { x: 20, y: 15, w: 1, h: 1, tile: 'tall' },
-        { x: 28, y: 15, w: 1, h: 1, tile: 'tall' },
-        { x: 5, y: 18, w: 2, h: 1, tile: 'low' },
-        { x: 14, y: 9, w: 2, h: 1, tile: 'low' },
-        { x: 24, y: 9, w: 2, h: 1, tile: 'low' },
-        { x: 5, y: 4, w: 2, h: 3, tile: 'tall' },
-        { x: 9, y: 4, w: 2, h: 1, tile: 'low' },
-        { x: 32, y: 4, w: 3, h: 1, tile: 'low' },
-        { x: 38, y: 4, w: 2, h: 2, tile: 'tall' },
-        { x: 7, y: 9, tile: 'hide' }, { x: 34, y: 9, tile: 'hide' }, { x: 30, y: 23, tile: 'hide' },
-        { x: 37, y: 17, w: 1, h: 2, tile: 'tall' },
-        { x: 24, y: 15, tile: 'hide' },
-        { x: 16, y: 22, tile: 'plant' }, { x: 40, y: 5, tile: 'plant' },
-        { x: 10, y: 5, tile: 'statue' }
+        { x: 7, y: 8, tile: 'tall' }, { x: 11, y: 8, tile: 'tall' },
+        { x: 15, y: 8, tile: 'tall' }, { x: 19, y: 8, tile: 'tall' },
+        { x: 12, y: 10, w: 3, h: 1, tile: 'low' }, { x: 3, y: 9, w: 1, h: 1, tile: 'low' },
+        { x: 8, y: 15, w: 2, h: 1, tile: 'low' }, { x: 10, y: 12, w: 1, h: 1, tile: 'low' },
+        { x: 13, y: 4, w: 1, h: 2, tile: 'tall' }, { x: 16, y: 4, w: 1, h: 1, tile: 'tall' },
+        { x: 22, y: 2, w: 2, h: 1, tile: 'low' },
+        { x: 24, y: 6, tile: 'hide' }, { x: 3, y: 10, tile: 'hide' },
+        { x: 10, y: 12, tile: 'hide' }, { x: 15, y: 6, tile: 'hide' },
+        { x: 6, y: 16, tile: 'plant' }, { x: 19, y: 4, tile: 'statue' }
       ],
       lights: [
-        { x: 12, y: 23, r: 240, color: '#ffd9a0', intensity: 0.7 },
-        { x: 29, y: 23, r: 240, color: '#ffd9a0', intensity: 0.7 },
-        { x: 7, y: 17, r: 170, color: '#c9b48a', intensity: 0.4 },
-        { x: 16, y: 16, r: 220, color: '#ffcf8a', intensity: 0.55 },
-        { x: 28, y: 16, r: 220, color: '#ffcf8a', intensity: 0.55 },
-        { x: 20, y: 10, r: 230, color: '#ffd9a0', intensity: 0.55 },
-        { x: 8, y: 6, r: 190, color: '#a9c4e6', intensity: 0.45 },
-        { x: 36, y: 7, r: 260, color: '#ffb46b', intensity: 0.85 },
-        { x: 36, y: 17, r: 170, color: '#9fb8ff', intensity: 0.4 },
-        { x: 12, y: 22, r: 220, color: '#ffd9a0', intensity: 0.5 },
-        { x: 30, y: 22, r: 220, color: '#ffd9a0', intensity: 0.5 },
-        { x: 16, y: 10, r: 200, color: '#ffd9a0', intensity: 0.4 }
+        { x: 11, y: 9, r: 380, color: '#ffd9a0', intensity: 1 },
+        { x: 21, y: 9, r: 280, color: '#ffd9a0', intensity: 0.8 },
+        { x: 6, y: 14, r: 200, color: '#ffd9a0', intensity: 0.7 },
+        { x: 21, y: 3, r: 250, color: '#ffb46b', intensity: 0.85 },
+        { x: 14, y: 5, r: 160, color: '#a9c4e6', intensity: 0.5 }
       ],
       guards: [
-        { path: [[7, 20], [17, 20]], wait: 1.2, speed: 46, fov: 1.15, range: 300, name: 'Entrance guard' },
-        { path: [[24, 23], [36, 23], [36, 22], [24, 22]], wait: 1, speed: 50, fov: 1.15, range: 310, name: 'Lobby guard' },
-        { path: [[12, 16], [24, 16], [30, 16]], wait: 1.3, speed: 50, fov: 1.2, range: 320, name: 'Gallery guard' },
-        { path: [[14, 10], [28, 10]], wait: 1.4, speed: 52, fov: 1.2, range: 320, name: 'Upper guard' },
-        { path: [[36, 18]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: -1.57, name: 'Stair guard' },
-        { path: [[33, 8]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Office guard', elite: true },
-        { path: [[36, 7], [34, 5], [38, 6]], type: 'target', wait: 1.8, speed: 20, fov: 0.9, range: 180, name: 'The Impresario' }
+        { path: [[4, 14], [9, 14]], wait: 1.2, speed: 48, fov: 1.15, range: 300, name: 'Entrance guard' },
+        { path: [[5, 9], [19, 9]], wait: 1.4, speed: 50, fov: 1.15, range: 320, name: 'Gallery guard' },
+        { path: [[14.5, 5.5]], wait: 2, speed: 0, fov: 1.2, range: 300, facing: 1.57, name: 'Archive guard' },
+        { path: [[21.5, 6]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Office guard', elite: true },
+        { path: [[21, 3], [19, 3], [22, 4]], type: 'target', wait: 1.8, speed: 18, fov: 0.85, range: 180, name: 'The Impresario' }
       ],
-      keys: [{ x: 8, y: 5, id: 'manager', label: 'Manager\u2019s key' }],
+      keys: [],
       alarmSpawns: [
-        { path: [[10, 22], [10, 16]] }, { path: [[36, 22], [34, 16]] }, { path: [[20, 12], [20, 10]] }
+        { path: [[6, 13], [6, 9]] }, { path: [[22, 10], [22, 7]] }, { path: [[14, 8], [14, 5]] }
       ],
-      notes: [
-        { x: 6, y: 23, text: 'The entrance hall. The only clean way out.' },
-        { x: 8, y: 6, text: 'The archive. The manager\u2019s key is in the drawer.' }
-      ],
-      briefTitle: 'Curtain call',
-      line: 'He knows you are coming. Be earlier than he thinks.'
+      notes: []
     }
   ];
 

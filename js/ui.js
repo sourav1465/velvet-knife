@@ -2,6 +2,9 @@
  * Every screen and the HUD, drawn from the art sheet in
  * Docs/00-art-direction.md. Each draw registers its hit regions so the game
  * can drive menus by pointer or keyboard without duplicating layout.
+ *
+ * v2 flow: the title carries the ledger; a job opens straight from it; the
+ * end card is two lines and continues to the next job; death is one key.
  */
 (function (VK) {
   'use strict';
@@ -13,7 +16,6 @@
   var T = VK.T;
 
   var c = Theme.c;
-  var S = Theme.S;
 
   var UI = {
     hits: [],
@@ -42,7 +44,7 @@
 
   function button(ctx, x, y, w, label, i, focus, opts) {
     opts = opts || {};
-    var h = 46;
+    var h = opts.h || 46;
     var st = stateOf(i, focus);
     var disabled = opts.disabled;
     ctx.save();
@@ -55,12 +57,12 @@
       ctx.fillStyle = c.gold;
       ctx.fillRect(x, y, 2, h);
     }
-    ctx.font = Theme.font('ui', 12, 600);
+    ctx.font = Theme.font('ui', opts.size || 12, 600);
     try { ctx.letterSpacing = '1.8px'; } catch (e) { /* fall back */ }
     ctx.fillStyle = disabled ? c.ash : (st ? c.gold : c.ivory);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label.toUpperCase(), x + 20, y + h / 2 + 0.5);
+    ctx.fillText(label.toUpperCase(), x + 18, y + h / 2 + 0.5);
     ctx.restore();
   }
 
@@ -109,8 +111,6 @@
   function roman(n) {
     return ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] || String(n + 1);
   }
-
-  /* ------------------------------------------------------------ title art */
 
   function drawStillLife(ctx, W, H, t) {
     var x0 = W * 0.42;
@@ -265,277 +265,144 @@
     ctx.restore();
   }
 
-  UI.drawTitle = function (ctx, W, H, t, save, focus) {
+
+  /* ---------------------------------------------------------------- title */
+
+  UI.drawTitle = function (ctx, W, H, t, save, focus, hard) {
     var m = pad(W);
+    var compact = W < 900 || H < 560;
     ctx.fillStyle = c.ink;
     ctx.fillRect(0, 0, W, H);
 
-    if (W > 720) {
+    if (!compact && W > 760) {
       drawStillLife(ctx, W, H, t);
-      var scrim = ctx.createLinearGradient(0, 0, W * 0.72, 0);
+      var scrim = ctx.createLinearGradient(0, 0, W * 0.78, 0);
       scrim.addColorStop(0, 'rgba(11,12,16,1)');
-      scrim.addColorStop(0.55, 'rgba(11,12,16,0.94)');
+      scrim.addColorStop(0.55, 'rgba(11,12,16,0.95)');
       scrim.addColorStop(1, 'rgba(11,12,16,0)');
       ctx.fillStyle = scrim;
       ctx.fillRect(0, 0, W, H);
     } else {
       ctx.fillStyle = '#14100D';
       ctx.fillRect(0, 0, W, H);
-      var warm = ctx.createRadialGradient(W * 0.78, H * 0.24, 10, W * 0.78, H * 0.24, H * 0.5);
-      warm.addColorStop(0, 'rgba(255,190,110,0.16)');
+      var warm = ctx.createRadialGradient(W * 0.78, H * 0.22, 10, W * 0.78, H * 0.22, H * 0.7);
+      warm.addColorStop(0, 'rgba(255,190,110,0.14)');
       warm.addColorStop(1, 'rgba(255,190,110,0)');
       ctx.fillStyle = warm;
       ctx.fillRect(0, 0, W, H);
     }
 
-    var compact = H < 600;
-    var titleSize = compact ? C.clamp(W * 0.062, 26, 48) : C.clamp(Math.min(W * 0.08, H * 0.14), 40, 88);
-    var baseY = compact ? H * 0.36 : H * 0.5;
+    var titleSize = compact ? C.clamp(W * 0.055, 28, 46) : C.clamp(Math.min(W * 0.07, H * 0.13), 40, 78);
+    var baseY = compact ? H * 0.3 : H * 0.42;
 
-    Theme.label(ctx, 'A quiet profession', m, baseY - titleSize * 1.5, { color: c.brass, spacing: 3 });
-    Theme.title(ctx, 'VELVET', m - 2, baseY - titleSize * 0.58, titleSize, { color: c.ivory, spacing: -1 });
-    Theme.title(ctx, 'KNIFE', m - 2, baseY + titleSize * 0.38, titleSize, { color: c.ivory, spacing: -1 });
-    Theme.rule(ctx, m, baseY + titleSize * 0.68, 72, { color: C.rgba(c.gold, 0.75) });
+    Theme.label(ctx, 'A quiet profession', m, baseY - titleSize * 1.35, { color: c.brass, spacing: 3 });
+    Theme.title(ctx, 'VELVET', m - 2, baseY - titleSize * 0.5, titleSize, { color: c.ivory, spacing: -1 });
+    Theme.title(ctx, 'KNIFE', m - 2, baseY + titleSize * 0.42, titleSize, { color: c.ivory, spacing: -1 });
+    Theme.rule(ctx, m, baseY + titleSize * 0.66, 64, { color: C.rgba(c.gold, 0.75) });
     if (!compact) {
-      Theme.text(ctx, 'Seven houses. One knife.', m, baseY + titleSize * 0.68 + 30, {
+      Theme.text(ctx, 'Seven houses. One knife.', m, baseY + titleSize * 0.66 + 28, {
         face: 'display', size: 18, italic: true, color: c.parchment
       });
     }
 
-    var menuW = Math.min(330, W - m * 2);
-    var items = [
-      { id: 'title:begin', label: 'Begin the first job' },
-      { id: 'title:settings', label: 'Settings' },
-      { id: 'title:help', label: 'How to play' }
-    ];
-    var rowH = compact ? 42 : 46;
-    var gap = compact ? 46 : 54;
-    var menuY = H - 40 - (items.length - 1) * gap - rowH;
-    for (var i = 0; i < items.length; i++) {
-      var idx = hit(items[i].id, m, menuY + i * gap, menuW, rowH);
-      menuRow(ctx, m, menuY + i * gap, menuW, items[i].label, '', idx, focus, { h: rowH, size: 14 });
+    var next = 0;
+    for (var n = 0; n < Levels.count; n++) { if (!save.result(n)) { next = n; break; } }
+    Theme.text(ctx, Levels.meta(next).name, m, baseY + titleSize * 0.66 + (compact ? 22 : 54), {
+      size: compact ? 11 : 12, color: c.ash
+    });
+
+    var bw = Math.min(compact ? 230 : 300, W - m * 2 - 40);
+    var bh = compact ? 38 : 44;
+    var gap = compact ? 6 : 8;
+    var by = compact ? H - m - bh - (save.data.hardUnlocked ? 3 : 2) * (bh + gap) : H * 0.6;
+    var bi = hit('title:begin', m, by, bw, bh);
+    button(ctx, m, by, bw, 'Begin job ' + roman(next), bi, focus, { primary: true, h: bh, size: compact ? 11 : 12 });
+    var si = hit('title:settings', m, by + (bh + gap), bw, bh);
+    button(ctx, m, by + (bh + gap), bw, 'Settings', si, focus, { h: bh, size: compact ? 11 : 12 });
+    var hi = hit('title:help', m, by + 2 * (bh + gap), bw, bh);
+    button(ctx, m, by + 2 * (bh + gap), bw, 'How to play', hi, focus, { h: bh, size: compact ? 11 : 12 });
+    if (save.data.hardUnlocked) {
+      var di = hit('title:hard', m, by + 3 * (bh + gap), bw, bh);
+      button(ctx, m, by + 3 * (bh + gap), bw, hard ? 'Hard: on' : 'Hard: off', di, focus, { h: bh, size: compact ? 11 : 12 });
     }
 
-    var cleared = Object.keys(save.data.progress).length;
-    if (!compact) {
-      Theme.label(ctx, 'The ledger', W - m, 44, { color: c.ash, align: 'right' });
-      Theme.text(ctx, cleared + ' of ' + Levels.count + ' jobs closed', W - m, 62, {
-        face: 'mono', size: 11, color: c.parchment, align: 'right'
-      });
-      Theme.label(ctx, 'Paris, November 1927', W - m, H - 32, { color: c.ash, align: 'right' });
-    }
-    E.vignette(0.9);
-  };
-
-  /* ---------------------------------------------------------------- select */
-
-  UI.drawSelect = function (ctx, W, H, t, save, selected, hard, focus) {
-    var m = pad(W);
-    ctx.fillStyle = c.ink;
-    ctx.fillRect(0, 0, W, H);
-
-    // A single hairline down the right third: the layout is a ledger page.
-    var wide = W > 1000;
-    var listW = wide ? Math.min(560, W * 0.52) : W - m * 2;
-
-    Theme.label(ctx, 'The ledger', m, m + 10, { color: c.brass, spacing: 3 });
-    Theme.title(ctx, 'Seven houses', m, m + 58, 34, { color: c.ivory });
-    Theme.rule(ctx, m, m + 84, listW, { color: c.wire });
-
-    var rowH = 44;
-    var y = m + 96;
-    if (H < 660) rowH = 40;
-    var lastEnv = null;
+    // The ledger lives on the title now.
+    var lx = compact ? W * 0.53 : W * 0.63;
+    var lw = W - m - lx;
+    var rowH = compact ? C.clamp((H - m * 2 - 46) / 7, 26, 38) : 44;
+    // A quiet plate so the ledger reads over the still life.
+    ctx.fillStyle = 'rgba(11,12,16,0.76)';
+    ctx.fillRect(lx - 16, m - 8, lw + 26, rowH * 7 + (compact ? 44 : 54));
+    ctx.fillStyle = C.rgba(c.brass, 0.35);
+    ctx.fillRect(lx - 16, m - 8, 1, rowH * 7 + (compact ? 44 : 54));
+    Theme.label(ctx, 'The ledger', lx, m + 8, { color: c.brass, spacing: 2.4, size: compact ? 9 : 11 });
+    var ly = m + (compact ? 22 : 30);
+    Theme.rule(ctx, lx, ly, lw, { color: C.rgba(c.wire, 0.9) });
+    ly += compact ? 4 : 8;
 
     for (var i = 0; i < Levels.count; i++) {
       var meta = Levels.meta(i);
       var unlocked = save.isUnlocked(i);
       var result = save.result(i);
-      if (meta.env !== lastEnv) {
-        if (lastEnv !== null) y += 10;
-        Theme.label(ctx, envName(meta.env), m, y + 8, { color: c.ash, size: 9.5, spacing: 2.2 });
-        y += 20;
-        lastEnv = meta.env;
-      }
-      var idx = hit('select:level:' + i, m, y, listW, rowH - 4);
-      var st = (i === selected ? 'sel' : '') + (stateOf(idx, focus) ? ' on' : '');
-      var hot = i === selected || stateOf(idx, focus);
+      var idx = hit('title:job:' + i, lx, ly, lw, rowH, { disabled: !unlocked });
+      var hot = stateOf(idx, focus);
       ctx.save();
-      if (hot) ctx.fillStyle = i === selected ? C.rgba(c.gold, 0.06) : c.slate;
-      else ctx.fillStyle = 'transparent';
-      ctx.fillRect(m, y, listW, rowH - 4);
-      if (i === selected) {
-        ctx.fillStyle = c.gold;
-        ctx.fillRect(m, y, 2, rowH - 4);
-      }
-      ctx.strokeStyle = C.rgba(c.wire, 0.85);
+      if (hot === 'hover' && unlocked) ctx.fillStyle = c.slate;
+      else if (hot && unlocked) ctx.fillStyle = C.rgba(c.gold, 0.06);
+      ctx.fillRect(lx, ly, lw, rowH);
+      if (hot && unlocked) { ctx.fillStyle = c.gold; ctx.fillRect(lx, ly, 2, rowH); }
+      ctx.strokeStyle = C.rgba(c.wire, 0.7);
       ctx.beginPath();
-      ctx.moveTo(m, y + rowH - 4.5);
-      ctx.lineTo(m + listW, y + rowH - 4.5);
+      ctx.moveTo(lx, ly + rowH - 0.5);
+      ctx.lineTo(lx + lw, ly + rowH - 0.5);
       ctx.stroke();
 
-      ctx.font = Theme.font('mono', 11, 500);
-      ctx.fillStyle = i === selected ? c.gold : c.ash;
-      ctx.fillText(roman(i), m + 18, y + rowH / 2 + 1);
+      ctx.font = Theme.font('mono', compact ? 9 : 10.5, 500);
+      ctx.fillStyle = unlocked ? c.ash : C.rgba(c.ash, 0.55);
+      ctx.fillText(roman(i), lx + 10, ly + rowH / 2 + 3);
 
-      ctx.font = Theme.font('display', H < 660 ? 17 : 19, 700);
-      ctx.fillStyle = !unlocked ? c.ash : (i === selected ? c.ivory : c.parchment);
-      ctx.fillText(meta.name, m + 58, y + rowH / 2 - 2);
-
-      ctx.font = Theme.font('ui', 10.5, 400);
-      ctx.fillStyle = !unlocked ? C.rgba(c.ash, 0.7) : c.ash;
-      ctx.fillText(unlocked ? meta.place : 'Sealed until the previous job is closed', m + 58, y + rowH / 2 + 14);
+      ctx.font = Theme.font('display', compact ? 12.5 : 16, 700);
+      ctx.fillStyle = unlocked ? c.ivory : C.rgba(c.ash, 0.55);
+      ctx.fillText(meta.name, lx + (compact ? 30 : 42), ly + rowH / 2 + 4);
 
       if (result) {
-        ctx.font = Theme.font('mono', 10, 500);
-        ctx.fillStyle = Theme.rankColor(result.rank);
         ctx.textAlign = 'right';
-        ctx.fillText(result.rank.toUpperCase(), m + listW - 18, y + rowH / 2 + 12);
+        ctx.font = Theme.font('mono', compact ? 8.5 : 10, 500);
+        ctx.fillStyle = Theme.rankColor(result.rank);
+        ctx.fillText(result.rank.toUpperCase(), lx + lw - 10, ly + rowH / 2 - 1);
         ctx.fillStyle = c.ash;
-        ctx.fillText(C.formatTime(result.time), m + listW - 18, y + rowH / 2 - 4);
+        ctx.fillText(C.formatTime(result.time), lx + lw - 10, ly + rowH / 2 + 11);
         ctx.textAlign = 'left';
       } else if (!unlocked) {
-        Theme.icon(ctx, 'key', m + listW - 32, y + rowH / 2 - 10, 14, c.ash);
+        ctx.textAlign = 'right';
+        ctx.font = Theme.font('mono', compact ? 8 : 9.5, 500);
+        ctx.fillStyle = C.rgba(c.ash, 0.55);
+        ctx.fillText('SEALED', lx + lw - 10, ly + rowH / 2 + 3);
+        ctx.textAlign = 'left';
       }
       ctx.restore();
-      y += rowH;
+      ly += rowH;
     }
 
-    // Detail plate on the wide layout only.
-    if (wide) {
-      var dx = W * 0.62;
-      var dw = W - m - dx;
-      var meta2 = Levels.meta(selected);
-      Theme.panel(ctx, dx, m + 30, dw, Math.min(420, H - m * 2 - 100));
-      Theme.label(ctx, 'Selected', dx + 24, m + 62, { color: c.ash });
-      Theme.title(ctx, meta2.name, dx + 24, m + 108, 26, { color: c.ivory });
-      Theme.text(ctx, meta2.place, dx + 24, m + 132, { size: 12, color: c.ash });
-      Theme.rule(ctx, dx + 24, m + 150, dw - 48, { color: c.wire });
-      Theme.label(ctx, 'Target', dx + 24, m + 178, { color: c.brass, size: 10 });
-      Theme.text(ctx, meta2.target.name, dx + 24, m + 202, { face: 'display', size: 17, color: c.ivory });
-      wrap(ctx, meta2.target.note, dx + 24, m + 226, dw - 48, { size: 12.5, color: c.parchment, lh: 19 });
-      Theme.rule(ctx, dx + 24, m + 276, dw - 48, { color: c.wire });
-      Theme.label(ctx, 'Approach', dx + 24, m + 300, { color: c.ash, size: 10 });
-      wrap(ctx, meta2.hint, dx + 24, m + 322, dw - 48, { size: 12, color: c.ash, lh: 18 });
-      Theme.rule(ctx, dx + 24, m + 372, dw - 48, { color: c.wire });
-      var r = save.result(selected);
-      Theme.label(ctx, 'Best', dx + 24, m + 396, { color: c.ash, size: 10 });
-      Theme.text(ctx, r ? (r.rank.toUpperCase() + '  ·  ' + C.formatTime(r.time)) : 'No record', dx + 70, m + 396, {
-        face: 'mono', size: 11, color: r ? Theme.rankColor(r.rank) : c.ash
-      });
+    if (!compact) {
+      Theme.label(ctx, 'Paris, November 1927', W - m, H - 28, { color: c.ash, align: 'right' });
     }
-
-    // Actions.
-    var bw = Math.min(220, (W - m * 2 - 24) / 2);
-    var by = H - m - 46;
-    var startsUnlocked = save.isUnlocked(selected);
-    var bi = hit('select:begin', m, by, bw, 46, { disabled: !startsUnlocked });
-    button(ctx, m, by, bw, 'Open the brief', bi, focus, { primary: true, disabled: !startsUnlocked });
-
-    var hi = hit('select:hard', m + bw + 12, by, Math.min(150, bw), 46, {
-      disabled: !save.data.hardUnlocked
-    });
-    button(ctx, m + bw + 12, by, Math.min(150, bw), hard ? 'Hard: on' : 'Hard: off', hi, focus, { disabled: !save.data.hardUnlocked });
-
-    var backI = hit('select:back', W - m - 110, by, 110, 46);
-    button(ctx, W - m - 110, by, 110, 'Back', backI, focus);
-
-    if (!startsUnlocked) {
-      Theme.text(ctx, 'Finish ' + Levels.meta(Math.max(0, selected - 1)).name + ' first.', m, by - 18, { size: 12, color: c.blood });
-    }
-
-    E.vignette(0.7);
-  };
-
-  function envName(env) {
-    return env === 'manor' ? 'I. The Marlowe Estate' : env === 'club' ? 'II. The Ivory Club' : 'III. The Winter Palace';
-  }
-
-  /* ----------------------------------------------------------------- brief */
-
-  UI.drawBrief = function (ctx, W, H, t, level, save, hard, focus) {
-    if (!level) return;
-    var meta = level;
-    var m = pad(W);
-    var pal = Theme.env[level.env];
-    ctx.fillStyle = c.ink;
-    ctx.fillRect(0, 0, W, H);
-
-    var wash = ctx.createLinearGradient(0, 0, W, H);
-    wash.addColorStop(0, C.rgba(pal.carpet, 0.22));
-    wash.addColorStop(0.7, 'rgba(11,12,16,0)');
-    ctx.fillStyle = wash;
-    ctx.fillRect(0, 0, W, H);
-
-    var narrow = W < 980;
-    var textW = narrow ? W - m * 2 : Math.min(620, W * 0.52);
-
-    Theme.label(ctx, meta.place, m, m + 6, { color: c.brass, size: 10.5, spacing: 2.4 });
-    Theme.title(ctx, meta.name, m, m + 58, C.clamp(W * 0.045, 30, 46), { color: c.ivory });
-    Theme.rule(ctx, m, m + 84, textW, { color: C.rgba(c.brass, 0.45) });
-
-    var y = m + 118;
-    y = wrap(ctx, meta.brief, m, y, textW, { size: 15, color: c.parchment, lh: 23 });
-
-    y += 18;
-    Theme.rule(ctx, m, y, textW, { color: c.wire });
-    y += 30;
-    Theme.label(ctx, 'The target', m, y, { color: c.ash, size: 10 });
-    Theme.text(ctx, meta.target.name, m, y + 30, { face: 'display', size: 24, color: c.ivory });
-    Theme.text(ctx, meta.target.title, m, y + 50, { size: 12.5, color: c.ash });
-    y = wrap(ctx, meta.target.note, m, y + 74, textW, { size: 13, color: c.parchment, lh: 20 });
-
-    y += 16;
-    Theme.rule(ctx, m, y, textW, { color: c.wire });
-    Theme.label(ctx, 'The house', m, y + 24, { color: c.ash, size: 10 });
-    Theme.text(ctx, level.guards.length + ' on the floor  ·  ' + level.doors.length + ' doors  ·  a clean run ' + C.formatTime(level.par), m, y + 44, {
-      face: 'mono', size: 11, color: c.parchment
-    });
-
-    if (meta.hint) {
-      Theme.text(ctx, meta.hint, m, y + 74, { size: 13, color: C.rgba(c.gold, 0.85), italic: true });
-    }
-    Theme.label(ctx, 'Ghost: the target alone · no body found · no noise', m, y + 104, { color: c.ash, size: 9.5, spacing: 1.6 });
-
-    if (!narrow) {
-      var mx = W * 0.62, mw = W - m - mx;
-      Theme.panel(ctx, mx, m + 30, mw, Math.min(360, H - m * 2 - 120));
-      Theme.label(ctx, 'The plan', mx + 20, m + 58, { color: c.ash });
-      Levels.drawMinimap(ctx, level, mx + 20, m + 76, mw - 40, Math.min(230, H * 0.36), {
-        player: { x: level.playerStart.x, y: level.playerStart.y },
-        target: { x: level.targetStart.x, y: level.targetStart.y },
-        exit: { x: level.exit.x, y: level.exit.y }
-      });
-      Theme.rule(ctx, mx + 20, m + 330, mw - 40, { color: c.wire });
-      Theme.label(ctx, 'Carrying', mx + 20, m + 356, { color: c.ash, size: 10 });
-      var gx = mx + 20;
-      var gear = [['knife', 'Blade'], ['coin', 'Coins 3'], ['smoke', 'Smoke 2'], ['pistol', 'Rounds 2']];
-      for (var i = 0; i < gear.length; i++) {
-        Theme.icon(ctx, gear[i][0], gx + i * 74, m + 372, 15, c.parchment);
-        Theme.text(ctx, gear[i][1], gx + i * 74 + 20, m + 384, { size: 11, color: c.parchment });
-      }
-    }
-
-    var by = H - m - 46;
-    var bi = hit('brief:begin', m, by, 220, 46);
-    button(ctx, m, by, 220, hard ? 'Enter on hard' : 'Begin the job', bi, focus, { primary: true });
-    var backI = hit('brief:back', m + 232, by, 110, 46);
-    button(ctx, m + 232, by, 110, 'Back', backI, focus);
-    E.vignette(0.75);
+    E.vignette(0.9);
   };
 
   /* ----------------------------------------------------------------- pause */
 
   UI.drawPause = function (ctx, W, H, t, focus) {
-    ctx.fillStyle = 'rgba(11,12,16,0.78)';
+    ctx.fillStyle = 'rgba(11,12,16,0.8)';
     ctx.fillRect(0, 0, W, H);
     var pw = Math.min(420, W - 48);
+    var ph = Math.min(340, H - 32);
     var px = (W - pw) / 2;
-    var py = (H - 356) / 2;
-    Theme.panel(ctx, px, py, pw, 356);
-    Theme.label(ctx, 'Intermission', px + 32, py + 46, { color: c.brass });
-    Theme.title(ctx, 'Held', px + 32, py + 94, 34, { color: c.ivory });
-    Theme.rule(ctx, px + 32, py + 112, pw - 64, { color: c.wire });
+    var py = (H - ph) / 2;
+    Theme.panel(ctx, px, py, pw, ph);
+    Theme.label(ctx, 'Intermission', px + 32, py + 42, { color: c.brass });
+    Theme.title(ctx, 'Held', px + 28, py + 84, 32, { color: c.ivory });
+    Theme.rule(ctx, px + 32, py + 100, pw - 64, { color: c.wire });
 
     var items = [
       ['pause:resume', 'Back to the floor'],
@@ -543,138 +410,139 @@
       ['pause:settings', 'Settings'],
       ['pause:quit', 'Abandon the job']
     ];
-    var y = py + 132;
+    var y = py + 116;
+    var rowH = Math.min(44, (ph - 150) / 4);
     for (var i = 0; i < items.length; i++) {
-      var idx = hit(items[i][0], px + 32, y, pw - 64, 44);
-      menuRow(ctx, px + 32, y, pw - 64, items[i][1], '', idx, focus, { h: 44, size: 14 });
-      y += 44;
+      var idx = hit(items[i][0], px + 32, y, pw - 64, rowH);
+      menuRow(ctx, px + 32, y, pw - 64, items[i][1], '', idx, focus, { h: rowH, size: 14 });
+      y += rowH;
     }
-    Theme.text(ctx, 'Esc returns to the house.', px + 32, py + 330, { size: 11, color: c.ash });
+    Theme.text(ctx, 'Esc returns to the house.', px + 32, py + ph - 22, { size: 11, color: c.ash });
   };
 
   /* ------------------------------------------------------------------ dead */
 
-  UI.drawDead = function (ctx, W, H, t, world, reason, focus) {
-    ctx.fillStyle = 'rgba(11,12,16,0.82)';
+  UI.drawDead = function (ctx, W, H, t, world, reason) {
+    var a = C.clamp01(t / 0.22);
+    ctx.fillStyle = 'rgba(11,12,16,' + (0.84 * a) + ')';
     ctx.fillRect(0, 0, W, H);
     var m = pad(W);
-    var y = H * 0.36;
+    var y = H * 0.4;
 
-    Theme.label(ctx, 'The job is over', m, y - 54, { color: c.blood, spacing: 3 });
-    Theme.title(ctx, 'End of the line', m, y, C.clamp(W * 0.07, 34, 64), { color: c.ivory });
-    Theme.rule(ctx, m, y + 22, Math.min(420, W - m * 2), { color: C.rgba(c.blood, 0.5) });
-    Theme.text(ctx, reason, m, y + 58, { size: 15, color: c.parchment });
+    Theme.label(ctx, 'The job is over', m, y - 64, { color: C.rgba(c.blood, 0.95), spacing: 3, size: 10 });
+    Theme.title(ctx, 'CAUGHT', m - 4, y + 10, C.clamp(W * 0.08, 40, 76), { color: c.ivory });
+    Theme.rule(ctx, m, y + 24, Math.min(420, W - m * 2), { color: C.rgba(c.blood, 0.55) });
+    Theme.text(ctx, reason || 'The house had you.', m, y + 56, { size: 15, color: c.parchment });
 
     if (world) {
-      var line = 'Time ' + C.formatTime(world.elapsed) + '   ·   Seen ' + world.stats.detections +
-        '   ·   Bodies found ' + world.stats.bodiesFound;
-      Theme.text(ctx, line, m, y + 86, { face: 'mono', size: 11, color: c.ash });
+      Theme.text(ctx, 'Time ' + C.formatTime(world.elapsed) + '   ·   Seen ' + world.stats.detections, m, y + 82, {
+        face: 'mono', size: 11, color: c.ash
+      });
     }
 
-    var by = H - m - 46;
-    var bi = hit('dead:retry', m, by, 180, 46);
-    button(ctx, m, by, 180, 'Try again', bi, focus, { primary: true });
-    var b2 = hit('dead:brief', m + 192, by, 140, 46);
-    button(ctx, m + 192, by, 140, 'The brief', b2, focus);
-    var b3 = hit('dead:select', W - m - 180, by, 180, 46);
-    button(ctx, W - m - 180, by, 180, 'The ledger', b3, focus);
+    if (t > 0.2) {
+      var pulse = 0.65 + Math.sin(t * 4) * 0.25;
+      Theme.label(ctx, VK.Input.isTouch ? 'Tap — try again' : 'R — try again', m, H - m - 20, {
+        color: C.rgba(c.gold, pulse), size: 12, spacing: 2.4
+      });
+    }
     E.vignette(1);
   };
 
   /* ------------------------------------------------------------------ done */
 
-  var RANK_LINES = {
-    ghost: 'No one saw you. No one was found.',
-    silent: 'They found the body. Not the hand.',
-    messy: 'The house will remember tonight.'
-  };
-
-  UI.drawDone = function (ctx, W, H, t, result, focus, levelIndex) {
+  UI.drawDone = function (ctx, W, H, t, result, levelIndex) {
     if (!result) return;
-    var m = pad(W);
-    ctx.fillStyle = 'rgba(11,12,16,0.86)';
+    var a = C.clamp01(t / 0.3);
+    ctx.fillStyle = 'rgba(11,12,16,' + (0.84 * a) + ')';
     ctx.fillRect(0, 0, W, H);
-
-    var y = H * 0.3;
-    Theme.label(ctx, result.hard ? 'Closed on hard' : 'Job closed', m, y - 56, { color: c.brass, spacing: 3 });
+    var m = pad(W);
+    var y = H * 0.36;
     var rankColor = Theme.rankColor(result.rank);
-    Theme.title(ctx, result.rank.toUpperCase(), m - 4, y + 24, C.clamp(W * 0.11, 46, 104), { color: rankColor });
-    Theme.rule(ctx, m, y + 42, Math.min(460, W - m * 2), { color: C.rgba(c.brass, 0.5) });
-    Theme.text(ctx, RANK_LINES[result.rank], m, y + 78, { size: 15, color: c.parchment });
-    var doneMeta = Levels.meta(levelIndex);
-    Theme.text(ctx, doneMeta.name + '  ·  ' + doneMeta.place.split(' — ')[0], m, y + 104, { size: 12, color: c.ash });
-    if (result.newBest) Theme.label(ctx, 'Best in the ledger', m, y + 128, { color: c.gold, size: 10 });
 
-    var stats = [
-      ['Time', C.formatTime(result.time)],
-      ['Seen', String(result.detections)],
-      ['Alarms', String(result.alarms)],
-      ['Bodies found', String(result.bodiesFound)],
-      ['Kills', String(result.kills)],
-      ['Noise', String(result.noise || 0)],
-      ['Rounds fired', String(result.shots)]
-    ];
-    var sx = W > 900 ? W * 0.62 : m;
-    var sy = W > 900 ? y - 30 : y + 150;
-    if (W > 900) { ctx.fillStyle = C.rgba(c.wire, 1); ctx.fillRect(sx - 26, sy - 8, 1, 210); }
-    for (var i = 0; i < stats.length; i++) {
-      Theme.label(ctx, stats[i][0], sx, sy + 12 + i * 34, { color: c.ash, size: 10 });
-      Theme.text(ctx, stats[i][1], sx + 190, sy + 12 + i * 34, {
-        face: 'mono', size: 12, color: c.ivory, align: 'right'
-      });
+    Theme.label(ctx, result.hard ? 'Closed on hard' : 'Job closed', m, y - 52, { color: c.brass, spacing: 3 });
+    Theme.title(ctx, result.rank.toUpperCase(), m - 4, y + 16, C.clamp(W * 0.09, 42, 86), { color: rankColor });
+    Theme.text(ctx, C.formatTime(result.time), W - m, y + 12, {
+      face: 'mono', size: C.clamp(W * 0.028, 18, 30), color: c.ivory, align: 'right'
+    });
+    Theme.label(ctx, 'Time', W - m, y + 30, { color: c.ash, align: 'right', size: 9 });
+    Theme.rule(ctx, m, y + 40, W - m * 2, { color: C.rgba(c.brass, 0.45) });
+
+    Theme.text(ctx, result.cost, m, y + 74, { size: 16, color: c.parchment });
+    if (result.newBest) {
+      Theme.label(ctx, 'Best in the ledger', m, y + 96, { color: c.gold, size: 10 });
     }
 
-    var by = H - m - 46;
-    var hasNext = levelIndex + 1 < Levels.count;
-    var bi = hit('done:next', m, by, 230, 46);
-    button(ctx, m, by, 230, hasNext ? 'Next job' : 'Close the ledger', bi, focus, { primary: true });
-    var b2 = hit('done:again', m + 242, by, 150, 46);
-    button(ctx, m + 242, by, 150, 'Run it again', b2, focus);
-    var b3 = hit('done:select', W - m - 160, by, 160, 46);
-    button(ctx, W - m - 160, by, 160, 'The ledger', b3, focus);
-
-    if (result.unlockedHard) {
-      Theme.text(ctx, 'Hard mode is open in the ledger.', m, by - 18, { size: 12, color: c.gold });
+    if (t > 0.4) {
+      var last = levelIndex + 1 >= Levels.count;
+      Theme.label(ctx, VK.Input.isTouch ? 'Tap — ' + (last ? 'the ledger' : 'next job') :
+        'Enter — ' + (last ? 'the ledger' : 'next job'), m, H - m - 18, {
+        color: C.rgba(c.gold, 0.85), size: 11, spacing: 2
+      });
     }
     E.vignette(0.9);
   };
 
-  /* -------------------------------------------------------------- settings */
-
   UI.drawSettings = function (ctx, W, H, t, save, focus) {
-    var m = pad(W);
+    var compact = H < 560;
+    var m = compact ? 24 : pad(W);
     ctx.fillStyle = c.ink;
     ctx.fillRect(0, 0, W, H);
     Theme.label(ctx, 'Settings', m, m + 10, { color: c.brass, spacing: 3 });
-    Theme.title(ctx, 'The house rules', m, m + 60, 34, { color: c.ivory });
+    Theme.title(ctx, 'The house rules', m, m + 60, compact ? 28 : 34, { color: c.ivory });
     Theme.rule(ctx, m, m + 86, Math.min(620, W - m * 2), { color: c.wire });
 
     var s = save.settings();
-    var y = m + 120;
-    var rowW = Math.min(620, W - m * 2);
-
-    Theme.label(ctx, 'Volume', m, y, { color: c.ash, size: 10 });
-    y += 20;
     var vols = [['master', 'Master'], ['music', 'Music'], ['sfx', 'Effects']];
-    for (var i = 0; i < vols.length; i++) {
-      var idx = hit('settings:vol:' + vols[i][0], m, y, rowW, 42, { slider: true, key: vols[i][0] });
-      drawSlider(ctx, m, y, rowW, vols[i][1], s[vols[i][0]], idx, focus);
-      y += 42;
-    }
-
-    y += 26;
-    Theme.label(ctx, 'Screen', m, y, { color: c.ash, size: 10 });
-    y += 20;
     var toggles = [
       ['shake', 'Screen shake'],
       ['reducedMotion', 'Reduced motion'],
       ['contrast', 'High contrast'],
       ['subtitles', 'Sound captions']
     ];
-    for (var j = 0; j < toggles.length; j++) {
-      var key = toggles[j][0];
-      var ti = hit('settings:toggle:' + key, m, y, rowW, 42);
-      drawToggle(ctx, m, y, rowW, toggles[j][1], s[key], ti, focus);
+
+    if (compact) {
+      var rowH = 42;
+      var colW = (W - m * 2 - 24) / 2;
+      var y = m + 122;
+      Theme.label(ctx, 'Volume', m, y - 18, { color: c.ash, size: 10 });
+      for (var i = 0; i < vols.length; i++) {
+        var idx = hit('settings:vol:' + vols[i][0], m, y, colW, rowH, { slider: true, key: vols[i][0] });
+        drawSlider(ctx, m, y, colW, vols[i][1], s[vols[i][0]], idx, focus);
+        y += rowH;
+      }
+      var x2 = m + colW + 24;
+      var y2 = m + 122;
+      Theme.label(ctx, 'Screen', x2, y2 - 18, { color: c.ash, size: 10 });
+      for (var j = 0; j < toggles.length; j++) {
+        var key = toggles[j][0];
+        var ti = hit('settings:toggle:' + key, x2, y2, colW, rowH);
+        drawToggle(ctx, x2, y2, colW, toggles[j][1], s[key], ti, focus);
+        y2 += rowH;
+      }
+      var bi2 = hit('settings:back', m, H - m - 36, 120, 36);
+      button(ctx, m, H - m - 36, 120, 'Back', bi2, focus, { h: 36 });
+      E.vignette(0.7);
+      return;
+    }
+
+    var y = m + 120;
+    var rowW = Math.min(620, W - m * 2);
+    Theme.label(ctx, 'Volume', m, y, { color: c.ash, size: 10 });
+    y += 20;
+    for (var i2 = 0; i2 < vols.length; i2++) {
+      var idx2 = hit('settings:vol:' + vols[i2][0], m, y, rowW, 42, { slider: true, key: vols[i2][0] });
+      drawSlider(ctx, m, y, rowW, vols[i2][1], s[vols[i2][0]], idx2, focus);
+      y += 42;
+    }
+
+    y += 26;
+    Theme.label(ctx, 'Screen', m, y, { color: c.ash, size: 10 });
+    y += 20;
+    for (var j2 = 0; j2 < toggles.length; j2++) {
+      var key2 = toggles[j2][0];
+      var ti2 = hit('settings:toggle:' + key2, m, y, rowW, 42);
+      drawToggle(ctx, m, y, rowW, toggles[j2][1], s[key2], ti2, focus);
       y += 42;
     }
 
@@ -742,55 +610,53 @@
 
   /* ------------------------------------------------------------------ help */
 
+
   UI.drawHelp = function (ctx, W, H, t, focus) {
-    var m = pad(W);
+    var compact = H < 560;
+    var m = compact ? 24 : pad(W);
     ctx.fillStyle = c.ink;
     ctx.fillRect(0, 0, W, H);
     Theme.label(ctx, 'How to play', m, m + 10, { color: c.brass, spacing: 3 });
-    Theme.title(ctx, 'The method', m, m + 60, 34, { color: c.ivory });
-    Theme.rule(ctx, m, m + 86, Math.min(640, W - m * 2), { color: c.wire });
-
-    var y = m + 112;
-    Theme.text(ctx, 'Reach the target, kill them without being seen, and leave the way you came.', m, y, {
-      size: 14, color: c.parchment
-    });
-    y += 30;
+    Theme.title(ctx, 'The rules of the floor', m, m + 56, compact ? 26 : C.clamp(W * 0.05, 26, 38), { color: c.ivory });
+    Theme.rule(ctx, m, m + 78, Math.min(760, W - m * 2), { color: c.wire });
 
     var rows = [
-      ['W A S D', 'Move'],
-      ['Mouse', 'Aim'],
-      ['Shift', 'Run — loud'],
-      ['Click', 'Kill a guard in reach and unaware'],
-      ['C or Ctrl', 'Crouch — silent, harder to see'],
-      ['E', 'Doors · keys · bodies · leave'],
-      ['Crouch, still', 'Watch — their next post is marked'],
-      ['Click a lamp', 'Drop it on a guard beneath'],
-      ['Q', 'Throw a coin'],
-      ['X', 'Drop smoke'],
-      ['Z', 'Fire the pistol — two rounds, loud'],
-      ['Esc', 'Pause']
+      ['Move and crouch', 'W A S D. Hold C: slow, silent, low furniture hides you.', 'Left stick. The eye plate crouches.'],
+      ['Dash', 'Hold Shift to coil, release to cross. A red landing ring means seen.', 'Hold DASH, release to cross. Red ring means seen.'],
+      ['Strike', 'E or tap a man in reach. The wind-up can be lost if he turns.', 'Tap a man in reach, or the knife plate.'],
+      ['The body', 'E to drag. Stand in shadow and hold E to hide it.', 'Drag with the knife plate; hold it in shadow.'],
+      ['The coin', 'Q throws toward the cursor: 300 px of noise, one guard lured.', 'The coin plate lures one man off his line.'],
+      ['The room', 'E under a marked lamp drops it on a man below. One use.', 'The knife plate under a marked lamp drops it.'],
+      ['The call', 'A full ring starts a call. Kill him or break the line in time.', 'A full ring starts a call. Cut it.'],
+      ['Being caught', 'First grab: struggle free. Second: R or a tap restarts.', 'First grab: tap free. Second: tap restarts.']
     ];
-    for (var i = 0; i < rows.length; i++) {
-      Theme.text(ctx, rows[i][0], m, y + 14, { face: 'mono', size: 10.5, color: c.gold });
-      Theme.text(ctx, rows[i][1], m + 150, y + 14, { size: 12.5, color: c.parchment });
-      Theme.rule(ctx, m, y + 24, Math.min(640, W - m * 2), { color: C.rgba(c.wire, 0.5) });
-      y += 32;
+    if (compact) {
+      var colW = (W - m * 2 - 28) / 2;
+      var startY = m + 98;
+      var rh = 46;
+      for (var i = 0; i < rows.length; i++) {
+        var col = i < 4 ? 0 : 1;
+        var row = i % 4;
+        var x = m + col * (colW + 28);
+        var y = startY + row * rh;
+        Theme.label(ctx, rows[i][0], x, y, { color: c.gold, size: 9, spacing: 1.4 });
+        wrap(ctx, VK.Input.isTouch ? rows[i][2] : rows[i][1], x, y + 14, colW, { size: 10.5, color: c.parchment, lh: 12 });
+      }
+      var bi2 = hit('help:back', m, H - m - 34, 110, 34);
+      button(ctx, m, H - m - 34, 110, 'Back', bi2, focus, { h: 34 });
+      E.vignette(0.7);
+      return;
     }
 
-    y += 14;
-    Theme.label(ctx, 'Ranks', m, y, { color: c.ash, size: 10 });
-    var ranks = [
-      ['Ghost', 'Target only, no body found, no noise.'],
-      ['Silent', 'Target only, no body found, at most two sounds.'],
-      ['Messy', 'You finished the job. The house knows.']
-    ];
-    for (var r = 0; r < ranks.length; r++) {
-      Theme.text(ctx, ranks[r][0], m, y + 24 + r * 22, { size: 12, color: Theme.rankColor(ranks[r][0].toLowerCase()) });
-      Theme.text(ctx, ranks[r][1], m + 90, y + 24 + r * 22, { size: 12, color: c.parchment });
+    var y = m + 108;
+    for (var r = 0; r < rows.length; r++) {
+      Theme.label(ctx, rows[r][0], m, y, { color: c.gold, size: 10, spacing: 1.8 });
+      Theme.text(ctx, rows[r][1], m, y + 18, { size: 12.5, color: c.parchment });
+      y += 44;
     }
-
-    var bi = hit('help:back', W - m - 110, m + 24, 110, 40);
-    button(ctx, W - m - 110, m + 24, 110, 'Back', bi, focus);
+    var bi = hit('help:back', m, H - m - 40, 140, 40);
+    button(ctx, m, H - m - 40, 140, 'Back', bi, focus, { h: 40 });
+    E.vignette(0.7);
   };
 
   /* ------------------------------------------------------------------- HUD */
@@ -799,136 +665,123 @@
     var W = E.W, H = E.H;
     var m = 24;
     var p = world.player;
-    var hc = VK.Engine.highContrast;
-    if (hc) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(11,12,16,0.72)';
-      ctx.fillRect(m - 12, m - 14, 330, 80);
-      ctx.fillStyle = 'rgba(11,12,16,0.72)';
-      ctx.fillRect(m - 12, H * 0.4 - 26, 120, Math.min(150, H * 0.22) + 56);
-      ctx.restore();
-    }
+    var hc = E.highContrast;
+
     var target = world.target;
     var objective = world.objectiveDone
-      ? 'Leave the house'
+      ? 'Leave by the door'
       : (target && target.name ? 'Kill ' + target.name : 'Kill the target');
 
-    Theme.label(ctx, 'Objective', m, m + 4, { color: c.brass, size: 9.5, spacing: 2.2 });
-    Theme.text(ctx, objective, m, m + 26, { face: 'display', size: 17, color: c.ivory });
-    Theme.text(ctx, world.objectiveDone ? 'The way you came in.' : 'Then leave the way you came.', m, m + 44, {
-      size: 11.5, color: c.ash
-    });
+    if (hc) {
+      ctx.fillStyle = 'rgba(11,12,16,0.7)';
+      ctx.fillRect(m - 10, m - 12, 300, 62);
+    }
+    Theme.label(ctx, 'Objective', m, m + 2, { color: c.brass, size: 9, spacing: 2 });
+    Theme.text(ctx, objective, m, m + 24, { face: 'display', size: 16, color: c.ivory });
 
-    // Detection, a single vertical instrument on the left edge.
-    var maxAware = 0;
+    Theme.text(ctx, C.formatTime(world.elapsed), W - m - 24, m + 14, { face: 'mono', size: 13, color: c.parchment, align: 'right' });
+    Theme.label(ctx, 'Time', W - m - 24, m + 27, { color: c.ash, size: 8.5, align: 'right' });
+
+    // Exposure: one instrument, named in words as well as a bar.
+    var maxAware = 0, calling = null;
     for (var i = 0; i < world.guards.length; i++) {
       var g = world.guards[i];
-      if (!g.dead) maxAware = Math.max(maxAware, g.awareness);
+      if (g.dead) continue;
+      maxAware = Math.max(maxAware, g.awareness);
+      if (g.state === 'call' && !g.isTarget) calling = g;
     }
-    var bx = m, by = H * 0.4, bh = Math.min(150, H * 0.22);
+    world.callGuard = calling;
+    var bx = m, by = H * 0.38, bh = Math.min(132, H * 0.24);
     if (!world.hard) {
-      ctx.save();
       ctx.fillStyle = C.rgba(c.wire, 0.9);
       ctx.fillRect(bx, by, 2, bh);
       var lvl = world.alarm ? 1 : maxAware;
-      var col = world.alarm ? c.blood : (maxAware > 0.3 ? c.gold : c.steel);
+      var col = world.alarm ? c.blood : (calling || maxAware > 0.34 ? c.gold : c.steel);
       ctx.fillStyle = col;
       ctx.fillRect(bx, by + bh * (1 - lvl), 2, bh * lvl);
       for (var k = 1; k < 4; k++) {
         ctx.fillStyle = C.rgba(c.ash, 0.5);
         ctx.fillRect(bx + 5, by + bh * (k / 4), 4, 1);
       }
-      ctx.restore();
-      Theme.label(ctx, world.alarm ? 'Alarm' : 'Exposure', bx + 12, by - 10, {
-        color: world.alarm ? c.blood : c.ash, size: 9, spacing: 1.8
+      Theme.label(ctx, world.alarm ? 'Alarm' : 'Exposure', bx + 12, by - 8, {
+        color: world.alarm ? c.blood : c.ash, size: 8.5, spacing: 1.6
       });
-      Theme.text(ctx, world.alarm ? 'SEEN' : (p.hidden ? 'HIDDEN' : (p.exposure > 0.35 ? 'IN LIGHT' : 'IN SHADOW')), bx + 12, by + bh + 16, {
-        face: 'mono', size: 9.5, color: world.alarm ? c.blood : (p.hidden ? c.sage : c.ash)
+      var state = world.alarm ? 'SEEN' : (calling ? 'CALLING' : p.hidden ? 'HIDDEN' : (p.exposure > 0.32 ? 'IN LIGHT' : 'IN SHADOW'));
+      Theme.text(ctx, state, bx + 12, by + bh + 14, {
+        face: 'mono', size: 9.5, color: world.alarm ? c.blood : (calling ? c.gold : (p.hidden ? c.sage : c.ash))
       });
-    } else {
-      Theme.label(ctx, 'Hard', bx, by, { color: c.blood, size: 9.5, spacing: 2.2 });
-      Theme.text(ctx, 'No meter. Watch them.', bx, by + 18, { size: 11, color: c.ash });
     }
 
-    var timeX = VK.Input.isTouch ? W - 72 : W - m;
-    Theme.text(ctx, C.formatTime(world.elapsed), timeX, m + 16, { face: 'mono', size: 12, color: c.parchment, align: 'right' });
-    Theme.label(ctx, 'Time', timeX, m + 30, { color: c.ash, size: 9, align: 'right' });
+    if (calling) {
+      var pct = C.clamp01(calling.callT / 1.3);
+      var cw = 160;
+      var cx = W / 2 - cw / 2;
+      Theme.label(ctx, 'He is calling — stop him', W / 2, 26, {
+        color: C.rgba(c.blood, 0.9), size: 9.5, spacing: 2, align: 'center'
+      });
+      ctx.fillStyle = C.rgba(c.wire, 0.9);
+      ctx.fillRect(cx, 32, cw, 2);
+      ctx.fillStyle = c.blood;
+      ctx.fillRect(cx, 32, cw * pct, 2);
+    }
+    if (world.alarm) {
+      var pulse = 0.55 + Math.sin(world.alarmT * 4) * 0.25;
+      Theme.label(ctx, 'Alarm — the job is worse, not lost', W / 2, H - m - 2, {
+        color: C.rgba(c.blood, pulse), size: 9, spacing: 2, align: 'center'
+      });
+    }
 
-    if (!VK.Input.isTouch) drawGear(ctx, world, W, H, m);
+    if (!VK.Input.isTouch) {
+      Theme.icon(ctx, 'coin', W - m - 18, H - m - 22, 15, p.tools.coins > 0 ? c.parchment : C.rgba(c.ash, 0.5));
+      ctx.font = Theme.font('mono', 10, 500);
+      ctx.fillStyle = p.tools.coins > 0 ? c.parchment : C.rgba(c.ash, 0.5);
+      ctx.textAlign = 'right';
+      ctx.fillText(String(p.tools.coins), W - m, H - m - 10);
+      ctx.textAlign = 'left';
+    }
 
-    if (world.prompt) {
+    if (world.prompt && !world.catch) {
       var label = world.prompt.text;
-      if (VK.Input.isTouch) label = label.replace(/^Click — /, 'Tap — ').replace(/^E — /, '');
-      var tw = E.measure(label, 12, { font: Theme.family.ui, weight: 500 }) + 54;
+      if (VK.Input.isTouch) label = label.replace(/^Hold E — /, 'Hold — ').replace(/^E — /, '');
+      var tw = E.measure(label, 12, { font: Theme.family.ui, weight: 500 }) + (VK.Input.isTouch ? 36 : 54);
       var px = (W - tw) / 2;
-      var py = H - (VK.Input.isTouch ? 190 : 72);
-      ctx.save();
-      ctx.fillStyle = 'rgba(11,12,16,0.78)';
-      ctx.fillRect(px, py, tw, 34);
-      ctx.strokeStyle = C.rgba(c.brass, 0.45);
-      ctx.strokeRect(px + 0.5, py + 0.5, tw - 1, 33);
-      if (!VK.Input.isTouch) {
+      var py = VK.Input.isTouch ? 64 : H - 62;
+      ctx.fillStyle = 'rgba(11,12,16,0.8)';
+      ctx.fillRect(px, py, tw, 32);
+      ctx.strokeStyle = C.rgba(c.brass, 0.5);
+      ctx.strokeRect(px + 0.5, py + 0.5, tw - 1, 31);
+      var blocked = world.prompt.kind === 'blocked';
+      if (!VK.Input.isTouch && !blocked) {
         ctx.strokeStyle = c.gold;
-        if (world.prompt.kind === 'click') {
-          ctx.strokeRect(px + 12.5, py + 7.5, 11, 17);
-          ctx.beginPath();
-          ctx.moveTo(px + 18, py + 8); ctx.lineTo(px + 18, py + 14);
-          ctx.stroke();
-        } else {
-          ctx.strokeRect(px + 9.5, py + 8.5, 17, 17);
-          ctx.font = Theme.font('mono', 10, 500);
-          ctx.fillStyle = c.gold;
-          ctx.textAlign = 'center';
-          ctx.fillText('E', px + 18, py + 20);
-        }
+        ctx.strokeRect(px + 9.5, py + 7.5, 17, 17);
+        ctx.font = Theme.font('mono', 10, 500);
+        ctx.fillStyle = c.gold;
+        ctx.textAlign = 'center';
+        ctx.fillText('E', px + 18, py + 19);
+        ctx.textAlign = 'left';
       }
       ctx.font = Theme.font('ui', 12, 500);
-      ctx.fillStyle = c.ivory;
-      ctx.textAlign = 'left';
-      ctx.fillText(label, px + 34, py + 22);
-      ctx.restore();
+      ctx.fillStyle = blocked ? c.parchment : c.ivory;
+      ctx.fillText(label, px + (blocked || VK.Input.isTouch ? 18 : 34), py + 21);
     }
 
-    if (world.alarm) {
-      var pulse = 0.6 + Math.sin(world.alarmT * 4) * 0.25;
-      Theme.label(ctx, 'Alarm — they are looking for you', W / 2, 30, {
-        color: C.rgba(c.blood, pulse), size: 10, spacing: 2.4, align: 'center'
+    if (world.catch) {
+      Theme.label(ctx, VK.Input.isTouch ? 'Tap the action plate' : 'Press E — break free', W / 2, H * 0.62, {
+        color: c.ivory, size: 12, spacing: 2, align: 'center'
       });
     }
 
-    if (Save.setting('subtitles')) {
-      drawCaption(ctx, world, H, W);
-    }
-
-    if (game.hintT < 9 && !VK.Input.isTouch && world.level.index === 0) {
-      var a = C.clamp01((9 - game.hintT) / 3);
-      Theme.text(ctx, 'Crouch to stay quiet. Stay out of the lamp light.', m, H - 40, {
-        size: 11, color: C.rgba(c.parchment, a * 0.8)
+    if (game && game.tipT > 0 && game.tip) {
+      var a2 = Math.min(1, game.tipT / 0.6);
+      var ty = VK.Input.isTouch ? 70 : H - m - 4;
+      Theme.text(ctx, game.tip, m, ty, {
+        size: VK.Input.isTouch ? 11 : 12, color: C.rgba(c.ivory, a2 * 0.9)
       });
     }
+
+    if (Save.setting('subtitles')) drawCaption(ctx, world, H, W);
+
   };
-
-  function drawGear(ctx, world, W, H, m) {
-    var p = world.player;
-    var items = [
-      { icon: 'knife', count: null, left: 1 },
-      { icon: 'coin', count: p.tools.coins, left: p.tools.coins },
-      { icon: 'smoke', count: p.tools.smoke, left: p.tools.smoke },
-      { icon: 'pistol', count: p.tools.rounds, left: p.tools.rounds }
-    ];
-    var x = W - m - 4 * 46 + 8;
-    var y = H - m - 20;
-    if (VK.Input.isTouch) { x = m + 4; y = H - m - 64; }
-    for (var i = 0; i < items.length; i++) {
-      var dim = items[i].left <= 0;
-      Theme.icon(ctx, items[i].icon, x + i * 46, y, 16, dim ? C.rgba(c.ash, 0.5) : c.parchment);
-      if (items[i].count != null) {
-        ctx.font = Theme.font('mono', 9.5, 500);
-        ctx.fillStyle = dim ? C.rgba(c.ash, 0.5) : c.ash;
-        ctx.fillText(String(items[i].count), x + i * 46 + 20, y + 14);
-      }
-    }
-  }
 
   var lastCaption = { text: '', until: 0 };
 
@@ -944,48 +797,44 @@
 
   function drawCaption(ctx, world, H, W) {
     if (performance.now() > lastCaption.until) return;
-    Theme.text(ctx, lastCaption.text, W / 2, H - 108, { size: 12, color: C.rgba(c.parchment, 0.9), align: 'center' });
+    Theme.text(ctx, lastCaption.text, W / 2, H - 96, { size: 12, color: C.rgba(c.parchment, 0.9), align: 'center' });
   }
 
   /* ----------------------------------------------------------------- touch */
 
-  /* A two-beat title card when the job opens, letterboxed and gone. */
   UI.drawIntro = function (ctx, world) {
     var t = world.introT;
-    if (t > 3.6) return;
-    var a = t < 0.5 ? t / 0.5 : t > 2.9 ? Math.max(0, (3.6 - t) / 0.7) : 1;
-    var W = E.W, H = E.H;
-    var bar = Math.round(H * 0.09 * a);
+    if (t > 1.8) return;
+    var a = t < 0.2 ? t / 0.2 : t > 1.1 ? Math.max(0, (1.8 - t) / 0.7) : 1;
+    var W = E.W;
+    var pw = Math.min(460, W * 0.56);
+    var px = (W - pw) / 2;
+    var py = 64;
     ctx.save();
-    ctx.fillStyle = 'rgba(8,9,13,' + (0.92 * a) + ')';
-    ctx.fillRect(0, 0, W, bar);
-    ctx.fillRect(0, H - bar, W, bar);
     ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(11,12,16,0.55)';
-    ctx.fillRect(0, H * 0.34, W, 120);
-    Theme.label(ctx, world.level.place, 34, H * 0.34 + 28, { color: c.brass, size: 10, spacing: 2.6 });
-    Theme.title(ctx, world.level.name, 32, H * 0.34 + 70, C.clamp(W * 0.04, 24, 42), { color: c.ivory });
-    Theme.rule(ctx, 34, H * 0.34 + 84, Math.min(320, W * 0.3), { color: C.rgba(c.gold, 0.55) });
-    Theme.text(ctx, world.hard ? 'Hard. No assists.' : 'Take him quietly.', 34, H * 0.34 + 106, {
-      size: 12, color: c.parchment
-    });
+    ctx.fillStyle = 'rgba(11,12,16,0.82)';
+    ctx.fillRect(px, py, pw, 52);
+    ctx.strokeStyle = C.rgba(c.brass, 0.45);
+    ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, 51);
+    Theme.label(ctx, world.level.place, px + 14, py + 18, { color: c.brass, size: 8, spacing: 1.6 });
+    Theme.title(ctx, world.level.name, px + 12, py + 42, Math.min(24, pw * 0.06), { color: c.ivory });
     ctx.restore();
   };
 
   UI.drawTouch = function (ctx, world) {
     var L = VK.Input.layout(E.W, E.H);
     var input = VK.Input;
+    var p = world.player;
 
-    // Stick.
     ctx.save();
-    ctx.strokeStyle = C.rgba(c.brass, input.stick.active ? 0.4 : 0.2);
+    ctx.strokeStyle = C.rgba(c.brass, input.stick.active ? 0.5 : 0.34);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(L.stick.x, L.stick.y, L.stick.r * 0.8, 0, C.TAU);
     ctx.stroke();
+    ctx.fillStyle = C.rgba(c.brass, 0.3);
     ctx.beginPath();
     ctx.arc(L.stick.x, L.stick.y, 3, 0, C.TAU);
-    ctx.fillStyle = C.rgba(c.brass, 0.3);
     ctx.fill();
     if (input.stick.active) {
       ctx.fillStyle = C.rgba(c.ivory, 0.18);
@@ -995,62 +844,78 @@
       ctx.strokeStyle = C.rgba(c.ivory, 0.35);
       ctx.stroke();
     }
-    Theme.label(ctx, 'Move', L.stick.x, L.stick.y + L.stick.r * 0.8 + 14, { color: c.ash, size: 8, align: 'center' });
     ctx.restore();
 
-    var buttons = [
-      { k: 'interact', icon: 'knife', big: true, label: '' },
-      { k: 'crouch', icon: 'eye', label: 'Sneak' },
-      { k: 'throw', icon: 'coin', label: '' },
-      { k: 'smoke', icon: 'smoke', label: '' },
-      { k: 'pistol', icon: 'pistol', label: '' }
+    var actionIcon = 'knife';
+    if (world.prompt) {
+      if (world.prompt.kind === 'exit' || world.prompt.kind === 'door') actionIcon = 'exit';
+      else if (world.prompt.kind === 'drag' || world.prompt.kind === 'hide') actionIcon = 'body';
+    }
+
+    var plates = [
+      { k: 'interact', icon: actionIcon, r: L.interact.r, big: true },
+      { k: 'dash', label: 'DASH', r: L.dash.r },
+      { k: 'crouch', icon: 'eye', r: L.crouch.r, on: p.crouch },
+      { k: 'throw', icon: 'coin', r: L.throw.r, count: p.tools.coins }
     ];
-    var p = world.player;
-    for (var i = 0; i < buttons.length; i++) {
-      var b = buttons[i];
-      var r = L[b.k];
-      var size = r.r * 2;
-      ctx.save();
-      ctx.fillStyle = 'rgba(11,12,16,0.55)';
-      ctx.fillRect(r.x - r.r, r.y - r.r, size, size);
-      ctx.strokeStyle = C.rgba(c.brass, b.k === 'interact' ? 0.55 : 0.35);
+    for (var i = 0; i < plates.length; i++) {
+      var b = plates[i];
+      var rect = L[b.k];
+      var size = rect.r * 2;
+      ctx.fillStyle = b.on ? 'rgba(214,178,106,0.16)' : 'rgba(11,12,16,0.55)';
+      ctx.fillRect(rect.x - rect.r, rect.y - rect.r, size, size);
+      ctx.strokeStyle = C.rgba(b.big ? c.gold : c.brass, b.big ? 0.65 : 0.4);
       ctx.lineWidth = 1;
-      ctx.strokeRect(Math.round(r.x - r.r) + 0.5, Math.round(r.y - r.r) + 0.5, Math.round(size) - 1, Math.round(size) - 1);
-      Theme.icon(ctx, b.icon, r.x - 8, r.y - 8, 16, c.ivory);
-      ctx.restore();
+      ctx.strokeRect(Math.round(rect.x - rect.r) + 0.5, Math.round(rect.y - rect.r) + 0.5, Math.round(size) - 1, Math.round(size) - 1);
+      if (b.icon) Theme.icon(ctx, b.icon, rect.x - 8, rect.y - 8, 16, b.on ? c.gold : c.ivory);
+      if (b.label) {
+        ctx.font = Theme.font('mono', 8.5, 500);
+        ctx.fillStyle = c.parchment;
+        ctx.textAlign = 'center';
+        ctx.fillText(b.label, rect.x, rect.y + 3);
+        ctx.textAlign = 'left';
+      }
+      if (b.count != null) {
+        ctx.font = Theme.font('mono', 9.5, 500);
+        ctx.fillStyle = c.parchment;
+        ctx.textAlign = 'right';
+        ctx.fillText(String(b.count), rect.x + rect.r - 4, rect.y + rect.r - 4);
+        ctx.textAlign = 'left';
+      }
       if (input.buttons[b.k]) {
         ctx.fillStyle = C.rgba(c.gold, 0.12);
-        ctx.fillRect(r.x - r.r, r.y - r.r, size, size);
+        ctx.fillRect(rect.x - rect.r, rect.y - rect.r, size, size);
       }
     }
-    // Counts on the touch pads.
-    ctx.font = Theme.font('mono', 9.5, 500);
-    ctx.fillStyle = c.parchment;
-    ctx.fillText(String(p.tools.coins), L.throw.x + 12, L.throw.y + 20);
-    ctx.fillText(String(p.tools.smoke), L.smoke.x + 12, L.smoke.y + 20);
-    ctx.fillText(String(p.tools.rounds), L.pistol.x + 12, L.pistol.y + 20);
 
-    // Pause plate.
+    // Dash coil: the plate fills as it charges.
+    if (p.dash.coil > 0) {
+      var d = L.dash;
+      ctx.strokeStyle = c.gold;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r + 4, -Math.PI / 2, -Math.PI / 2 + C.TAU * (p.dash.coil / p.dash.maxCoil));
+      ctx.stroke();
+    }
+
     var pr = L.pause;
-    ctx.save();
     ctx.fillStyle = 'rgba(11,12,16,0.6)';
-    ctx.fillRect(pr.x - 16, pr.y - 16, 32, 32);
+    ctx.fillRect(pr.x - 14, pr.y - 14, 28, 28);
     ctx.strokeStyle = C.rgba(c.brass, 0.4);
-    ctx.strokeRect(pr.x - 15.5, pr.y - 15.5, 31, 31);
+    ctx.strokeRect(pr.x - 13.5, pr.y - 13.5, 27, 27);
     ctx.fillStyle = c.ivory;
-    ctx.fillRect(pr.x - 5, pr.y - 7, 3, 14);
-    ctx.fillRect(pr.x + 2, pr.y - 7, 3, 14);
-    ctx.restore();
+    ctx.fillRect(pr.x - 5, pr.y - 6, 3, 12);
+    ctx.fillRect(pr.x + 2, pr.y - 6, 3, 12);
   };
 
   UI.drawTouchHint = function (ctx, H) {
     if (!VK.Input.isTouch) return;
     if (window.innerHeight > window.innerWidth) {
       ctx.save();
-      ctx.fillStyle = 'rgba(11,12,16,0.92)';
+      ctx.fillStyle = 'rgba(11,12,16,0.94)';
       ctx.fillRect(0, 0, E.W, E.H);
-      Theme.title(ctx, 'Turn the device', E.W / 2, E.H / 2 - 10, 30, { color: c.ivory, align: 'center' });
-      Theme.text(ctx, 'Landscape gives you the whole room.', E.W / 2, E.H / 2 + 26, {
+      Theme.title(ctx, 'Turn the device', E.W / 2, E.H / 2 - 10, 28, { color: c.ivory, align: 'center' });
+      Theme.text(ctx, 'Landscape gives you the room.', E.W / 2, E.H / 2 + 24, {
         size: 13, color: c.parchment, align: 'center'
       });
       ctx.restore();
