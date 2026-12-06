@@ -258,6 +258,16 @@
       noiseHit(0.15, 380, 'lowpass', 0.06, t + 0.02, 0.6);
     },
     drag: function () { noiseHit(0.1, 260, 'lowpass', 0.02, 0, 0.6); },
+    dash: function () {
+      var t = now();
+      noiseHit(0.13, 1700, 'bandpass', 0.05, t, 1.1);
+      blip(320, 0.1, 'sine', 0.025, t, 170);
+    },
+    hit: function () {
+      var t = now();
+      noiseHit(0.07, 620, 'lowpass', 0.11, t, 0.9);
+      blip(95, 0.1, 'sine', 0.08, t, 55);
+    },
     hide: function () {
       var t = now();
       noiseHit(0.22, 600, 'bandpass', 0.05, t, 0.6);

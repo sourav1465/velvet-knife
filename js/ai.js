@@ -1,6 +1,11 @@
 /* VELVET KNIFE — ai.js
- * Guard senses and behaviour: patrol, idle glances, noise investigation,
- * suspicion, radio calls, alarm and search. No drawing here.
+ * Guard senses and behaviour: patrol, investigation, the interruptible call,
+ * the alarm, the chase and the grab. No drawing here.
+ *
+ * The escalation is the design: suspicion is a ring, a full ring becomes a
+ * 1.3 s call that can be cut by a knife or a wall, and only the completed
+ * call is the alarm. An alerted man closes and grabs; the first grab is a
+ * struggle you break, the second is the end.
  */
 (function (VK) {
   'use strict';
@@ -8,13 +13,13 @@
   var S = VK.Sight;
   var T = VK.T;
 
-  var TURN_RATE = 3.6;
-  var SUSPICION = 0.3;
-  var ALERT_AT = 1;
-  var DECAY = 0.5;
-  var FORGET_AFTER = 1.15;
-  var SHOT_WINDUP = 0.6;
-  var SHOT_COOLDOWN = 1.15;
+  var TURN_RATE = 3.4;
+  var SUSPICION = 0.34;
+  var DECAY = 0.9;
+  var FORGET_AFTER = 0.9;
+  var CALL_TIME = 1.3;
+  var LOST_AFTER = 3.5;
+  var GRAB_RANGE = 24;
 
   /* How strongly a guard can see the player right now, 0..1. */
   function visibility(world, g) {
@@ -29,16 +34,18 @@
     var toPlayer = Math.atan2(p.y - g.y, p.x - g.x);
     var off = Math.abs(C.angleDiff(toPlayer, g.angle));
     var inCone = off <= g.fov / 2;
-    if (!inCone && d > 34) return 0;
+    // A man does not see behind himself. Only a body-check distance (14 px)
+    // registers without the cone, so a strike from behind is actually quiet.
+    if (!inCone && d > 14) return 0;
     if (!S.los(level, g.x, g.y, p.x, p.y, p.crouch, world.smokes)) return 0;
 
     var light = p.exposure;
-    if (light < 0.045) {
-      if (d > 52) return 0;
+    if (light < 0.05) {
+      if (d > 46) return 0;
       light = 0.3;
     }
-    var near = d < 60 ? 0.35 : 0;
-    var strength = light * (1 - 0.45 * (d / range)) + near;
+    var near = (inCone && d < 45) ? 0.22 : 0;
+    var strength = light * (1 - 0.42 * (d / range)) + near;
     if (p.inVent) strength *= 0.55;
     return C.clamp01(strength);
   }
@@ -47,14 +54,11 @@
     if (b.hidden || b.found) return false;
     var level = world.level;
     var d = C.dist(g.x, g.y, b.x, b.y);
-    // A body in lamp light is spotted from across the room; one in shadow
-    // has to be walked over.
     var bodyLight = S.lightAt(level, b.x, b.y);
-    if (d > 80 + 190 * bodyLight) return false;
+    if (d > 90 + 190 * bodyLight) return false;
     var off = Math.abs(C.angleDiff(Math.atan2(b.y - g.y, b.x - g.x), g.angle));
-    if (off > g.fov / 2 + 0.12) return false;
+    if (off > g.fov / 2 + 0.14) return false;
     if (!S.los(level, g.x, g.y, b.x, b.y, false, world.smokes)) return false;
-    if (d > 46 && S.blocksSight(level, Math.floor(b.x / 32), Math.floor(b.y / 32), false)) return false;
     return true;
   }
 
@@ -62,10 +66,9 @@
     var d = C.angleDiff(target, g.angle);
     var step = TURN_RATE * dt;
     g.angle = C.normAngle(g.angle + C.clamp(d, -step, step));
-    return Math.abs(d) < 0.05;
+    return Math.abs(d) < 0.06;
   }
 
-  /* Move a guard with the shared circle collision; returns true on arrival. */
   function moveTo(world, g, tx, ty, dt, speed) {
     var d = C.dist(g.x, g.y, tx, ty);
     if (d < 7) return true;
@@ -95,8 +98,6 @@
     return C.dist(px, py, g.x, g.y) < 0.6 && d < 16;
   }
 
-  /* A guard walking into a closed door pushes it open. It costs him a beat
-     and it is not quiet. */
   function openDoorAhead(world, g, ang) {
     var tx = Math.floor((g.x + Math.cos(ang) * 20) / world.level.TS);
     var ty = Math.floor((g.y + Math.sin(ang) * 20) / world.level.TS);
@@ -123,53 +124,45 @@
     g.pathI = 0;
   }
 
-  function alertGuard(world, g, reason) {
-    if (g.state === 'alert') return;
-    setState(g, 'alert');
-    world.spotted(g);
+  function enterCall(world, g, reason) {
+    if (g.state === 'alert' || g.state === 'call') return;
+    setState(g, 'call');
     g.awareness = 1;
-    g.radioT = 0;
-    g.radioDone = false;
-    g.fireT = 0.35;
-    g.lastSeen = { x: world.player.x, y: world.player.y };
-    if (g.isTarget) return;
-    VK.Audio.sfx('spotted');
-    VK.Ent.spawnPopup(world, reason === 'body' ? 'BODY' : 'SEEN', g.x, g.y - 34, '#9E2530');
-  }
-
-  /* He has registered you. A short beat to break the line before the
-     alarm goes up: freeze, point, and give the player a chance. */
-  function enterSpotted(world, g) {
-    if (g.state === 'alert' || g.state === 'spotted') return;
-    setState(g, 'spotted');
-    g.awareness = 1;
-    g.spottedT = 0.9;
+    g.callT = 0;
     g.path = null;
-    g.radioDone = false;
-    VK.Audio.sfx('spotted');
-    VK.Ent.spawnPopup(world, '!', g.x, g.y - 34, '#9E2530');
+    if (g.isTarget) {
+      g.fleeing = true;
+      VK.Audio.sfx('spotted');
+      VK.Ent.spawnPopup(world, 'SEEN', g.x, g.y - 34, '#9E2530');
+    } else {
+      VK.Audio.sfx('spotted');
+      VK.Ent.spawnPopup(world, reason === 'body' ? 'BODY — CALLING' : 'CALLING', g.x, g.y - 34, '#9E2530');
+    }
   }
 
-  function updateSpotted(world, g, dt) {
+  function updateCall(world, g, dt) {
     var p = world.player;
-    var v = visibility(world, g);
-    if (v > 0) {
+    var see = p.alive ? visibility(world, g) : 0;
+    if (see > 0) {
       g.lastSeen = { x: p.x, y: p.y };
-      g.angle = Math.atan2(p.y - g.y, p.x - g.x);
+      turnToward(g, Math.atan2(p.y - g.y, p.x - g.x), dt);
+      g.callT += dt;
     } else {
-      g.spottedT -= dt * 1.6;
-      g.awareness = Math.max(0.4, g.awareness - 1.1 * dt);
+      g.callT -= dt * 0.7;
     }
-    g.spottedT -= dt;
-    if (g.spottedT <= 0) {
-      if (v > 0) alertGuard(world, g, 'seen');
-      else {
-        setState(g, 'investigate');
-        g.investigate = { x: g.lastSeen.x, y: g.lastSeen.y };
-        g.awareness = 0.7;
-        g.waitT = 0;
-        VK.Ent.spawnPopup(world, '?', g.x, g.y - 30, '#D6B26A');
-      }
+    g.awareness = 1;
+    if (g.callT >= CALL_TIME) {
+      g.radioDone = true;
+      world.raiseAlarm(g);
+      setState(g, 'alert');
+      return;
+    }
+    if (g.callT <= 0) {
+      g.awareness = 0.62;
+      g.investigate = g.lastSeen ? { x: g.lastSeen.x, y: g.lastSeen.y } : { x: g.x, y: g.y };
+      setState(g, 'investigate');
+      g.waitT = 0;
+      VK.Ent.spawnPopup(world, 'CALL CUT', g.x, g.y - 30, '#D6B26A');
     }
   }
 
@@ -177,14 +170,14 @@
     for (var i = 0; i < world.guards.length; i++) {
       var g = world.guards[i];
       if (g.dead || g.isTarget) continue;
-      if (g.state === 'alert') continue;
+      if (g.state === 'alert' || g.state === 'call') continue;
       var d = C.dist(g.x, g.y, x, y);
       if (d > radius) continue;
-      var priority = kind === 'glass' ? 1 : 0.6;
+      var priority = kind === 'glass' ? 1 : 0.55;
       if (g.state === 'investigate' && g.investigate && C.dist(g.investigate.x, g.investigate.y, x, y) < 40) continue;
       g.investigate = { x: x, y: y };
       setState(g, 'investigate');
-      g.awareness = Math.max(g.awareness, 0.22 * priority);
+      g.awareness = Math.max(g.awareness, 0.2 * priority);
       g.waitT = 0;
       if (kind === 'glass') {
         VK.Audio.sfx('sting');
@@ -196,9 +189,10 @@
   function discoverBody(world, g, b) {
     b.found = true;
     b.discoveredBy = g.key;
+    world.stats.bodiesFound++;
+    VK.Audio.sfx('sting');
     VK.Ent.spawnPopup(world, 'BODY FOUND', b.x, b.y - 24, '#9E2530');
-    alertGuard(world, g, 'body');
-    world.bodySeen(b, g);
+    enterCall(world, g, 'body');
   }
 
   function updateSenses(world, g, dt) {
@@ -209,15 +203,15 @@
       g.lastSeen = { x: p.x, y: p.y };
       g.seenT = 0;
       g.lostT = 0;
-      var rate = (0.18 + v * 0.85) * (g.isTarget ? 1.5 : 1) * (world.hard ? 1.35 : 1);
+      var rate = (0.32 + 0.9 * v) * (g.isTarget ? 1.25 : 1) * (world.hard ? 1.3 : 1);
       g.awareness = Math.min(1, g.awareness + rate * dt);
     } else {
       g.seenT += dt;
       if (g.seenT > FORGET_AFTER) g.awareness = Math.max(0, g.awareness - DECAY * dt);
     }
 
-    if (g.awareness >= ALERT_AT && g.state !== 'alert' && g.state !== 'spotted') {
-      enterSpotted(world, g);
+    if (g.awareness >= 1 && g.state !== 'alert' && g.state !== 'call') {
+      enterCall(world, g, 'seen');
     } else if (g.awareness >= SUSPICION && (g.state === 'patrol' || g.state === 'wait' || g.state === 'static' || g.state === 'return')) {
       g.investigate = { x: g.lastSeen ? g.lastSeen.x : p.x, y: g.lastSeen ? g.lastSeen.y : p.y };
       setState(g, 'investigate');
@@ -225,6 +219,7 @@
       VK.Ent.spawnPopup(world, '?', g.x, g.y - 30, '#D6B26A');
     }
 
+    if (g.isTarget) return;
     for (var i = 0; i < world.bodies.length; i++) {
       var b = world.bodies[i];
       if (canSeeBody(world, g, b)) { discoverBody(world, g, b); break; }
@@ -245,7 +240,7 @@
   function updateWait(world, g, dt) {
     g.waitT -= dt;
     g.stateT += dt;
-    var target = g.lookBase + Math.sin(g.stateT * 0.9) * 0.7;
+    var target = g.lookBase + Math.sin(g.stateT * 1.15) * 0.8;
     turnToward(g, target, dt);
     if (g.waitT <= 0) {
       setState(g, 'patrol');
@@ -257,32 +252,27 @@
     g.stateT += dt;
     var t = g.investigate || g.lastSeen;
     if (!t) { setState(g, 'patrol'); return; }
-    var arrived = moveTo(world, g, t.x, t.y, dt, g.baseSpeed * 1.35);
+    var arrived = moveTo(world, g, t.x, t.y, dt, g.baseSpeed * 1.3);
     if (arrived) {
-      g.stateT = 0;
-      if (g.waitT <= 0 && g.state === 'investigate') g.waitT = 3.2;
+      if (g.waitT <= 0) g.waitT = 2.4;
       g.waitT -= dt;
-      g.angle = C.normAngle(g.angle + Math.sin(g.waitT * 2.2) * 0.025);
+      g.angle = C.normAngle(g.angle + Math.sin(g.waitT * 2.4) * 0.035);
       if (g.waitT <= 0) {
-        g.awareness = Math.min(g.awareness, 0.2);
+        g.awareness = Math.min(g.awareness, 0.22);
         setState(g, 'return');
       }
     }
-    if (g.stateT > 14) setState(g, 'return');
+    if (g.stateT > 12) setState(g, 'return');
   }
 
   function updateAlert(world, g, dt) {
     g.stateT += dt;
     var p = world.player;
-
-    if (!g.radioDone) {
-      g.radioT += dt;
-      if (g.radioT > 1.3 && !g.isTarget) {
-        g.radioDone = true;
-        VK.Audio.sfx('radio');
-        world.raiseAlarm(g);
-      }
+    if (g.stunT > 0) {
+      g.stunT -= dt;
+      return;
     }
+    if (g.grabCd > 0) g.grabCd -= dt;
 
     var see = p.alive ? visibility(world, g) : 0;
     if (see > 0) {
@@ -293,31 +283,23 @@
       g.lostT += dt;
     }
 
-    if (g.isTarget) {
-      flee(world, g, dt);
-      return;
-    }
+    if (g.isTarget) { flee(world, g, dt); return; }
 
-    if (see > 0.02 && C.dist(g.x, g.y, p.x, p.y) < g.range * 0.92) {
-      turnToward(g, Math.atan2(p.y - g.y, p.x - g.x), dt);
-      g.fireT -= dt;
-      if (g.fireT <= 0) {
-        g.fireT = SHOT_COOLDOWN;
-        g.muzzle = 0.08;
-        world.guardShoot(g);
-      }
-      g.path = null;
+    if (see > 0 && C.dist(g.x, g.y, p.x, p.y) < GRAB_RANGE && (g.grabCd || 0) <= 0) {
+      world.grabPlayer(g);
+      g.grabCd = 1.6;
       return;
     }
 
     if (g.lastSeen) {
-      moveTo(world, g, g.lastSeen.x, g.lastSeen.y, dt, 112);
+      var sp = see > 0 ? 118 : 96;
+      moveTo(world, g, g.lastSeen.x, g.lastSeen.y, dt, sp);
     }
-    if (g.lostT > 6.5) {
-      g.awareness = 0.55;
+    if (g.lostT > LOST_AFTER) {
+      g.awareness = 0.6;
       g.investigate = g.lastSeen ? { x: g.lastSeen.x, y: g.lastSeen.y } : { x: g.x, y: g.y };
       setState(g, 'search');
-      g.waitT = 7;
+      g.waitT = 5.5;
     }
   }
 
@@ -326,7 +308,7 @@
     g.waitT -= dt;
     if (!g.searchPoint || C.dist(g.x, g.y, g.searchPoint.x, g.searchPoint.y) < 12) {
       var a = Math.random() * C.TAU;
-      var r = 40 + Math.random() * 120;
+      var r = 40 + Math.random() * 100;
       g.searchPoint = { x: g.investigate.x + Math.cos(a) * r, y: g.investigate.y + Math.sin(a) * r };
       g.path = null;
     }
@@ -335,7 +317,7 @@
       g.awareness = 0.3;
       return;
     }
-    moveTo(world, g, g.searchPoint.x, g.searchPoint.y, dt, g.baseSpeed * 1.2);
+    moveTo(world, g, g.searchPoint.x, g.searchPoint.y, dt, g.baseSpeed * 1.15);
   }
 
   function updateReturn(world, g, dt) {
@@ -346,7 +328,7 @@
       setState(g, 'patrol');
       g.awareness = 0;
     }
-    if (g.stateT > 20) setState(g, 'patrol');
+    if (g.stateT > 16) setState(g, 'patrol');
   }
 
   function flee(world, g, dt) {
@@ -355,9 +337,9 @@
     var away = Math.atan2(g.y - p.y, g.x - p.x);
     var safe = g.wps[g.wps.length - 1];
     var tx, ty;
-    if (C.dist(g.x, g.y, p.x, p.y) < 140) {
-      tx = g.x + Math.cos(away) * 80;
-      ty = g.y + Math.sin(away) * 80;
+    if (C.dist(g.x, g.y, p.x, p.y) < 130) {
+      tx = g.x + Math.cos(away) * 70;
+      ty = g.y + Math.sin(away) * 70;
     } else {
       tx = safe.x; ty = safe.y;
     }
@@ -367,20 +349,22 @@
   function update(world, dt) {
     for (var i = 0; i < world.guards.length; i++) {
       var g = world.guards[i];
-      if (g.dead || g.held) continue;
+      if (g.dead) continue;
       g.stateT += dt;
       if (g.hitFlash > 0) g.hitFlash -= dt;
-      if (g.muzzle > 0) g.muzzle -= dt;
 
       updateSenses(world, g, dt);
+
+      // A man being struck can still turn his head; that is the strike's risk.
+      if (world.strike && world.strike.g === g) continue;
 
       if (g.state === 'patrol') updatePatrol(world, g, dt);
       else if (g.state === 'wait') updateWait(world, g, dt);
       else if (g.state === 'static') {
-        if (g.facing != null) g.angle = g.facing + Math.sin(world.time * 0.5 + i) * 0.5;
+        if (g.facing != null) g.angle = g.facing + Math.sin(world.time * 0.7 + i) * 0.42;
       } else if (g.state === 'investigate') updateInvestigate(world, g, dt);
+      else if (g.state === 'call') updateCall(world, g, dt);
       else if (g.state === 'alert') updateAlert(world, g, dt);
-      else if (g.state === 'spotted') updateSpotted(world, g, dt);
       else if (g.state === 'search') updateSearch(world, g, dt);
       else if (g.state === 'return') updateReturn(world, g, dt);
     }
@@ -390,7 +374,7 @@
     update: update,
     hearNoise: hearNoise,
     visibility: visibility,
-    alertGuard: alertGuard,
+    enterCall: enterCall,
     discoverBody: discoverBody
   };
 })(window.VK = window.VK || {});

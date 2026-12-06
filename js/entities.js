@@ -35,12 +35,65 @@
     return true;
   }
 
+  /* Push a circle out of any solid tile it overlaps. Without this, a body
+   * shoved into a doorway (or any nudge into geometry) leaves the player
+   * wedged: every axis is blocked because the current position is already
+   * inside the wall. */
+  function resolveOverlap(level, e, crouch) {
+    for (var pass = 0; pass < 3; pass++) {
+      var x0 = Math.floor((e.x - e.radius) / level.TS), x1 = Math.floor((e.x + e.radius) / level.TS);
+      var y0 = Math.floor((e.y - e.radius) / level.TS), y1 = Math.floor((e.y + e.radius) / level.TS);
+      var fixed = false;
+      for (var ty = y0; ty <= y1; ty++) {
+        for (var tx = x0; tx <= x1; tx++) {
+          if (!solidTile(level, tx, ty, crouch)) continue;
+          var rx = tx * level.TS, ry = ty * level.TS;
+          var nx = C.clamp(e.x, rx, rx + level.TS), ny = C.clamp(e.y, ry, ry + level.TS);
+          var d = Math.hypot(e.x - nx, e.y - ny);
+          if (d >= e.radius) continue;
+          if (d < 0.001) {
+            // Centre inside the tile: push toward the tile's nearest edge.
+            var cx = rx + level.TS / 2, cy = ry + level.TS / 2;
+            var ex = e.x - cx, ey = e.y - cy;
+            if (Math.abs(ex) > Math.abs(ey)) e.x += (ex >= 0 ? 1 : -1) * (level.TS / 2 + e.radius);
+            else e.y += (ey >= 0 ? 1 : -1) * (level.TS / 2 + e.radius);
+          } else {
+            var push = (e.radius - d) + 0.05;
+            e.x += (e.x - nx) / d * push;
+            e.y += (e.y - ny) / d * push;
+          }
+          fixed = true;
+        }
+      }
+      if (!fixed) break;
+    }
+  }
+
   function slide(level, e, dx, dy, crouch) {
     var moved = false;
     if (dx && circleClear(level, e.x + dx, e.y, e.radius, crouch)) { e.x += dx; moved = true; }
-    else e.vx = 0;
+    else {
+      // Corner assist: sidestep 2 px along the axis you are already trying to
+      // travel. Never nudge backwards: that is what makes a doorway spit the
+      // player out the way he came.
+      var sy = dy >= 0 ? 2 : -2;
+      if (dx && (circleClear(level, e.x + dx, e.y + sy, e.radius, crouch) ||
+        circleClear(level, e.x + dx, e.y - sy, e.radius, crouch))) {
+        e.y += circleClear(level, e.x + dx, e.y + sy, e.radius, crouch) ? sy : -sy;
+        e.x += dx;
+        moved = true;
+      } else e.vx = 0;
+    }
     if (dy && circleClear(level, e.x, e.y + dy, e.radius, crouch)) { e.y += dy; moved = true; }
-    else e.vy = 0;
+    else {
+      var sx = dx >= 0 ? 2 : -2;
+      if (dy && circleClear(level, e.x + sx, e.y + dy, e.radius, crouch)) {
+        e.x += sx;
+        e.y += dy;
+        moved = true;
+      } else e.vy = 0;
+    }
+    resolveOverlap(level, e, crouch);
     return moved;
   }
 
@@ -49,18 +102,24 @@
   function createPlayer(level) {
     return {
       x: level.playerStart.x, y: level.playerStart.y,
-      vx: 0, vy: 0, radius: 10,
+      vx: 0, vy: 0, radius: 8.5,
       angle: -Math.PI / 2,
-      crouch: false, running: false, moving: false,
+      crouch: false, moving: false,
       speed: 0,
       hidden: false, inVent: false,
-      exposure: 0, light: 0,
-      hp: 100, alive: true, hurtT: 0,
-      tools: { coins: 3, smoke: 2, rounds: 2 },
-      cooldowns: { coin: 0, smoke: 0, pistol: 0 },
+      exposure: 0, light: 0, noiseRadius: 0,
+      alive: true, hurtT: 0,
+      tools: { coins: 2 },
+      cooldowns: { dash: 0, coin: 0 },
+      dash: {
+        active: false, t: 0, dur: 0.16, speed: 400,
+        dirx: 0, diry: 0, coil: 0, maxCoil: 0.45, tapped: 0,
+        preview: null
+      },
       stepT: 0, bob: 0, sway: 0,
       drag: null, deadT: 0,
-      blade: false, bladeT: 0,
+      bladeT: 0,
+      catches: 0, staggerT: 0, locked: false,
       aimAngle: -Math.PI / 2
     };
   }
@@ -71,22 +130,51 @@
     var input = VK.Input;
     if (!p.alive) { p.deadT += dt; return; }
 
+    if (p.staggerT > 0) p.staggerT -= dt;
+    for (var c in p.cooldowns) if (p.cooldowns[c] > 0) p.cooldowns[c] -= dt;
+    if (p.hurtT > 0) p.hurtT -= dt;
+    if (p.bladeT > 0) p.bladeT -= dt;
+
     if (p.locked) {
       p.vx = p.vy = 0;
       p.moving = false;
       p.crouch = input.crouch() || p.inVent;
+      p.exposure = p.hidden ? 0.02 : C.clamp01(p.light * (p.crouch ? 0.55 : 1));
+      p.noiseRadius = 0;
       return;
     }
 
     var axis = input.axis();
-    p.crouch = input.crouch() || p.inVent;
-    p.running = !p.crouch && axis.len > 0.7 && input.running();
+    var len = Math.hypot(axis.x, axis.y);
 
-    var speed = p.crouch ? 58 : (p.running ? 156 : 94);
-    if (p.drag) speed *= 0.58;
+    if (p.dash.active) {
+      p.dash.t += dt;
+      var k = C.clamp01(p.dash.t / p.dash.dur);
+      var step = p.dash.speed * dt * (1 - 0.25 * k);
+      slide(level, p, p.dash.dirx * step, p.dash.diry * step, false);
+      p.moving = true;
+      p.speed = p.dash.speed;
+      p.noiseRadius = 0;
+      p.exposure = C.clamp01(p.light * 1.12);
+      if (p.dash.t >= p.dash.dur) {
+        p.dash.active = false;
+        p.dash.t = 0;
+        p.cooldowns.dash = 0.9;
+      }
+      var tileD = S.tileAt(level, p.x, p.y);
+      p.inVent = tileD === T.VENT;
+      p.hidden = tileD === T.HIDE;
+      p.bob += dt * 16;
+      p.sway = 1;
+      return;
+    }
+
+    p.crouch = input.crouch() || p.inVent;
+    var speed = p.crouch ? 52 : 92;
+    if (p.drag) speed *= 0.55;
     var targetVx = axis.x * speed, targetVy = axis.y * speed;
-    p.vx = C.damp(p.vx, targetVx, 16, dt);
-    p.vy = C.damp(p.vy, targetVy, 16, dt);
+    p.vx = C.damp(p.vx, targetVx, 18, dt);
+    p.vy = C.damp(p.vy, targetVy, 18, dt);
     if (Math.abs(p.vx) < 2) p.vx = 0;
     if (Math.abs(p.vy) < 2) p.vy = 0;
 
@@ -95,7 +183,7 @@
     p.speed = Math.hypot(p.vx, p.vy);
     p.moving = p.speed > 8;
 
-    // Bodies are solid: a guard cannot be stood inside.
+    // Bodies are solid: no standing inside a man.
     for (var gi = 0; gi < world.guards.length; gi++) {
       var gg = world.guards[gi];
       if (gg.dead) continue;
@@ -112,19 +200,18 @@
     p.hidden = tile === T.HIDE;
     if (p.inVent && !wasInVent) VK.Audio.sfx('vent');
 
+    // The noise you make, drawn as a ring, so quiet is a visible choice.
+    p.noiseRadius = p.moving ? (p.drag ? 160 : (p.crouch ? 34 : 108)) : 0;
     if (p.moving) {
-      var stepLen = p.crouch ? 44 : (p.running ? 26 : 34);
+      var stepLen = p.crouch ? 40 : 32;
       p.stepT += p.speed * dt;
       if (p.stepT > stepLen) {
         p.stepT = 0;
-        VK.Audio.sfx(p.crouch ? 'stepCrouch' : (p.running ? 'stepHard' : 'stepSoft'));
-        var radius = p.crouch ? 34 : (p.running ? 250 : 118);
-        if (p.inVent) radius = 46;
-        if (p.drag) radius = Math.max(radius, 170);
-        world.hearNoise(p.x, p.y, radius, 'step');
+        VK.Audio.sfx(p.crouch ? 'stepCrouch' : 'stepSoft');
+        if (p.noiseRadius > 0) world.hearNoise(p.x, p.y, p.noiseRadius, 'step');
       }
-      p.bob += dt * (p.running ? 13 : p.crouch ? 5 : 9);
-      p.sway = C.damp(p.sway, p.running ? 1 : 0.4, 6, dt);
+      p.bob += dt * (p.crouch ? 6 : 10);
+      p.sway = C.damp(p.sway, p.crouch ? 0.35 : 0.8, 6, dt);
     } else {
       p.sway = C.damp(p.sway, 0, 4, dt);
       p.bob = C.damp(p.bob % C.TAU, 0, 3, dt);
@@ -132,9 +219,9 @@
 
     p.light = p.hidden ? 0.02 : S.lightAt(level, p.x, p.y);
     var exposure = p.light;
-    if (p.drag) exposure = Math.min(1, exposure + 0.16);
+    if (p.drag) exposure = Math.min(1, exposure + 0.14);
     if (p.crouch) exposure *= 0.55;
-    if (p.moving) exposure *= 1.18;
+    if (p.moving) exposure *= 1.10;
     if (p.inVent) exposure *= 0.5;
     p.exposure = C.clamp01(exposure);
 
@@ -145,10 +232,6 @@
       b.y = C.damp(b.y, p.y - Math.sin(ang) * 17, 12, dt);
       b.angle = p.angle;
     }
-
-    if (p.hurtT > 0) p.hurtT -= dt;
-    if (p.bladeT > 0) p.bladeT -= dt;
-    for (var k in p.cooldowns) if (p.cooldowns[k] > 0) p.cooldowns[k] -= dt;
 
     var aim = world.aim;
     if (aim) {
@@ -351,6 +434,11 @@
 
     ctx.save();
     ctx.globalAlpha = p.hidden ? 0.5 : 1;
+    ctx.strokeStyle = 'rgba(237,230,214,0.30)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r + 3, 0, C.TAU);
+    ctx.stroke();
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath();
     ctx.ellipse(p.x + 2, p.y + 8, r * 1.25, 5, 0, 0, C.TAU);
@@ -375,7 +463,7 @@
       coat: '#232833', coatDark: '#171A21', skin: '#B9A88C', face: '#E4D7BE',
       hat: 'fedora', band: 'rgba(214,178,106,0.65)', rim: 'rgba(237,230,214,0.55)',
       gaze: 'rgba(237,230,214,0.22)', scarf: true,
-      phase: p.bob, moving: p.moving, running: p.running, crouch: p.crouch,
+      phase: p.bob, moving: p.moving, running: false, crouch: p.crouch,
       grab: p.locked, glint: p.bladeT > 0 ? p.bladeT : 0
     });
 
@@ -430,7 +518,7 @@
       awareness: 0, seenT: 0, lostT: 0,
       lastSeen: null, investigate: null,
       path: null, pathI: 0,
-      radioT: 0, radioDone: false, fireT: 0, muzzle: 0,
+      callT: 0, radioDone: false, stunT: 0,
       hitFlash: 0, anim: Math.random() * 10,
       dead: false, isTarget: def.type === 'target', elite: !!def.elite,
       fleeing: false, alertGlow: 0
@@ -444,22 +532,37 @@
     return g;
   }
 
-  function drawCone(ctx, level, g, stateColor) {
+  /* The cone is the threat, so it is drawn as an edge first and a wash
+   * second: a hard 1 px boundary, a near-to-far falloff and a facing tick at
+   * the boot. The far end is deliberately faint. */
+  function drawCone(ctx, level, g, rgb, edgeAlpha) {
     if (g.dead || g.isTarget) return;
     var fov = g.fov, range = g.range;
-    var pts = S.conePolygon(level, g.x, g.y, g.angle, fov, range, 34);
-    var tint = stateColor || 'rgba(255,217,160,';
+    var pts = S.conePolygon(level, g.x, g.y, g.angle, fov, range, 40);
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.closePath();
-    var grad = ctx.createRadialGradient(g.x, g.y, 8, g.x, g.y, range);
-    grad.addColorStop(0, tint + '0.13)');
-    grad.addColorStop(0.18, tint + '0.075)');
-    grad.addColorStop(0.55, tint + '0.03)');
-    grad.addColorStop(1, tint + '0)');
+    var grad = ctx.createRadialGradient(g.x, g.y, 6, g.x, g.y, range);
+    grad.addColorStop(0, 'rgba(' + rgb + ',0.30)');
+    grad.addColorStop(0.3, 'rgba(' + rgb + ',0.17)');
+    grad.addColorStop(0.7, 'rgba(' + rgb + ',0.07)');
+    grad.addColorStop(1, 'rgba(' + rgb + ',0.025)');
     ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(' + rgb + ',' + (edgeAlpha == null ? 0.55 : edgeAlpha) + ')';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Facing tick: the boot of the cone, so the man's head is unambiguous.
+    var a = g.angle, r0 = g.radius + 3;
+    ctx.beginPath();
+    ctx.moveTo(g.x + Math.cos(a) * (r0 + 7), g.y + Math.sin(a) * (r0 + 7));
+    ctx.lineTo(g.x + Math.cos(a + 2.5) * r0, g.y + Math.sin(a + 2.5) * r0);
+    ctx.lineTo(g.x + Math.cos(a - 2.5) * r0, g.y + Math.sin(a - 2.5) * r0);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(' + rgb + ',0.55)';
     ctx.fill();
     ctx.restore();
   }
@@ -516,9 +619,9 @@
     ctx.restore();
 
     // Awareness, drawn as a ring that visibly fills and drains.
-    if (g.awareness > 0.02 && g.state !== 'alert') {
+    if (g.awareness > 0.02 && g.state !== 'alert' && g.state !== 'call') {
       ctx.save();
-      ctx.strokeStyle = g.state === 'spotted' ? 'rgba(198,42,52,0.85)' : 'rgba(214,178,106,0.55)';
+      ctx.strokeStyle = 'rgba(214,178,106,0.6)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(g.x, g.y, r + 7, -Math.PI / 2, -Math.PI / 2 + C.TAU * C.clamp01(g.awareness));
@@ -526,9 +629,24 @@
       ctx.restore();
     }
 
+    // The call: a hard red ring and a clock, so the player knows what to cut.
+    if (g.state === 'call') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(198,42,52,0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, r + 7, -Math.PI / 2, -Math.PI / 2 + C.TAU);
+      ctx.stroke();
+      ctx.strokeStyle = '#D6B26A';
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, r + 10, -Math.PI / 2, -Math.PI / 2 + C.TAU * C.clamp01((g.callT || 0) / 1.3));
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (!showMarks) return;
-    // State mark: ? for suspicion, ! for spotted/alarm, a small dot for fleeing.
-    if (g.state === 'spotted' || g.state === 'alert') {
+    // State mark: ? for suspicion, ! for a call or the alarm.
+    if (g.state === 'call' || g.state === 'alert') {
       drawMark(ctx, g, '!', '#9E2530');
     } else if (g.state === 'investigate' || (g.awareness > 0.28 && g.state !== 'alert')) {
       drawMark(ctx, g, '?', '#D6B26A');
@@ -699,7 +817,7 @@
         world.coins.splice(i, 1);
         VK.Audio.sfx('glass');
         spawnParticles(world, c.x, c.y, 8, { color: '#E8E0CF', speed: 70, size: 1.6, life: 0.35 });
-        world.hearNoise(c.x, c.y, 340, 'glass', true);
+        world.hearNoise(c.x, c.y, 300, 'glass', true);
       }
     }
   }

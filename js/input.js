@@ -84,7 +84,6 @@
           Input.stick.active = false;
           Input.stick.id = null;
           Input.stick.dx = Input.stick.dy = Input.stick.mag = 0;
-          Input.touch.crouch = false;
         }
         for (var k in Input.buttons) {
           if (Input.buttons[k] && Input._buttonId && Input._buttonId[k] === e.pointerId) {
@@ -116,32 +115,33 @@
     });
   };
 
+  /* One thumb owns the left; the right hand gets one large action plate and
+   * three small ones. Everything sits inside 844×390. */
   Input.layout = function (W, H) {
-    var r = Math.max(24, Math.min(38, Math.min(W, H) * 0.052));
-    var cx = W - r - 26;
-    var cy = H - r - 30;
-    var arcR = r * 2.35;
-    var out = {
-      interact: { x: cx, y: cy, r: r },
-      crouch: { x: cx - arcR * 0.72, y: cy - arcR * 0.72, r: r * 0.72 },
-      throw: { x: cx - arcR * 1.06, y: cy - arcR * 0.16, r: r * 0.72 },
-      smoke: { x: cx - arcR * 1.18, y: cy - arcR * 0.86, r: r * 0.72 },
-      pistol: { x: cx - arcR * 0.5, y: cy - arcR * 1.15, r: r * 0.72 },
-      pause: { x: W - 34, y: 34, r: 20 },
-      stick: { x: 94, y: H - 104, r: 62 }
+    var r = Math.max(26, Math.min(34, Math.min(W, H) * 0.062));
+    var ax = W - r - 26;
+    var ay = H - r - 26;
+    return {
+      interact: { x: ax, y: ay, r: r },
+      dash: { x: ax - r * 2.2, y: ay, r: r * 0.76 },
+      crouch: { x: ax, y: ay - r * 2.2, r: r * 0.76 },
+      throw: { x: ax - r * 2.2, y: ay - r * 2.2, r: r * 0.76 },
+      pause: { x: W - 26, y: 26, r: 17 },
+      stick: { x: 82, y: H - 84, r: Math.min(58, H * 0.15) }
     };
-    return out;
   };
 
   Input.handleTouchDown = function (e) {
+    // The plates and the stick belong to the floor, not to a menu.
+    if (!VK.Game || VK.Game.state !== 'play') return false;
     var W = window.innerWidth, H = window.innerHeight;
     var L = Input.layout(W, H);
     var x = e.clientX, y = e.clientY;
-    var keys = ['interact', 'crouch', 'throw', 'smoke', 'pistol', 'pause'];
+    var keys = ['interact', 'dash', 'crouch', 'throw', 'pause'];
     for (var i = 0; i < keys.length; i++) {
       var b = L[keys[i]];
       var dx = x - b.x, dy = y - b.y;
-      if (dx * dx + dy * dy <= (b.r + 12) * (b.r + 12)) {
+      if (dx * dx + dy * dy <= (b.r + 14) * (b.r + 14)) {
         Input.buttons[keys[i]] = true;
         Input.buttonPressed[keys[i]] = true;
         Input._buttonId = Input._buttonId || {};
@@ -150,7 +150,7 @@
         return true;
       }
     }
-    if (x < W * 0.42 && y > H * 0.30) {
+    if (x < W * 0.46 && y > H * 0.24) {
       var s = Input.stick;
       s.active = true;
       s.id = e.pointerId;
@@ -194,9 +194,9 @@
   };
 
   Input.down = function (code) { return !!this.keys[code]; };
-  Input.pressedNow = function (code) { return !!this.pressed[code]; };
+  Input.pressedNow = function (code) { return !!(this._stepPressed && this._stepPressed[code]); };
   Input.btn = function (name) { return !!this.buttons[name]; };
-  Input.btnPressed = function (name) { return !!this.buttonPressed[name]; };
+  Input.btnPressed = function (name) { return !!(this._stepButtons && this._stepButtons[name]); };
 
   Input.actionPressed = function () {
     // Interact / takedown: E, Space, or the touch pad.
@@ -206,11 +206,18 @@
   Input.actionHeld = function () {
     return !!(this.keys.KeyE || this.keys.Space || this.buttons.interact);
   };
-  Input.throwPressed = function () { return this.pressedNow('KeyQ') || this.pressedNow('KeyF') || this.btnPressed('throw'); };
-  Input.smokePressed = function () { return this.pressedNow('KeyX') || this.pressedNow('KeyR') || this.btnPressed('smoke'); };
-  Input.pistolPressed = function () { return this.pressedNow('KeyZ') || this.pressedNow('KeyT') || this.btnPressed('pistol'); };
+  Input.throwPressed = function () { return this.pressedNow('KeyQ') || this.btnPressed('throw'); };
   Input.pausePressed = function () { return this.pressedNow('Escape') || this.pressedNow('KeyP') || this.btnPressed('pause'); };
   Input.crouchPressed = function () { return this.pressedNow('KeyC') || this.pressedNow('ControlLeft') || this.btnPressed('crouch'); };
+  Input.dashHeld = function () {
+    return !!(this.keys.ShiftLeft || this.keys.ShiftRight || this.buttons.dash);
+  };
+  Input.retryPressed = function () {
+    return this.pressedNow('KeyR') || this.pressedNow('Enter') || this.pressedNow('Space') || this.pressedNow('KeyE');
+  };
+  Input.confirmPressed = function () {
+    return this.pressedNow('Enter') || this.pressedNow('Space') || this.pressedNow('KeyE');
+  };
 
   Input.consumeTap = function () {
     if (!this.taps.length) return null;
@@ -229,10 +236,20 @@
     return { x: this.mouse.x, y: this.mouse.y };
   };
 
-  Input.endFrame = function () {
+  /* Input events arrive between frames, and sometimes while a frame is still
+   * drawing. The step snapshot is taken at the top of the simulation step and
+   * the live set is emptied there, so a press that lands mid-frame is always
+   * seen by the next step instead of being wiped before anyone reads it. */
+  Input.beginStep = function () {
+    this._stepPressed = this.pressed;
+    this._stepReleased = this.released;
+    this._stepButtons = this.buttonPressed;
     this.pressed = Object.create(null);
     this.released = Object.create(null);
     this.buttonPressed = Object.create(null);
+  };
+
+  Input.endFrame = function () {
     this.mouse.moved = false;
   };
 

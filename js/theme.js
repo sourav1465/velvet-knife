@@ -24,20 +24,23 @@
     sage: '#8FA383'
   };
 
+  /* The environment is a value ladder, not a colour scheme: shadow < wall <
+   * floor, with the lamp light climbing on top. Floors stay close to the art
+   * sheet so a lit pool reads as light rather than as paint. */
   var env = {
     manor: {
-      floor: '#6B5038', floorAlt: '#755840', carpet: '#5C1E29', carpetAlt: '#661F2C',
-      wall: '#23262F', wallTop: '#31353F', trim: '#C09A48', trimDim: '#7A6230',
+      floor: '#3E2F22', floorAlt: '#46362A', carpet: '#4A1820', carpetAlt: '#531B24',
+      wall: '#12141A', wallTop: '#20242E', trim: '#C09A48', trimDim: '#7A6230',
       accent: '#E6DCC6', glow: '#FFCF8A', dust: '#C9A227'
     },
     club: {
-      floor: '#5B3740', floorAlt: '#654049', carpet: '#6B1A30', carpetAlt: '#781E36',
-      wall: '#201820', wallTop: '#2E222C', trim: '#C49B52', trimDim: '#77592B',
+      floor: '#3B232C', floorAlt: '#452A34', carpet: '#4E1523', carpetAlt: '#5A1829',
+      wall: '#121016', wallTop: '#221A21', trim: '#C49B52', trimDim: '#77592B',
       accent: '#F0DCB4', glow: '#FFB074', dust: '#C9873A'
     },
     opera: {
-      floor: '#4A5366', floorAlt: '#545E74', carpet: '#3C3360', carpetAlt: '#463A6E',
-      wall: '#1D2432', wallTop: '#2B3446', trim: '#CEC197', trimDim: '#7E7454',
+      floor: '#333B4B', floorAlt: '#3C4557', carpet: '#2E2748', carpetAlt: '#373052',
+      wall: '#0F141E', wallTop: '#1E2532', trim: '#CEC197', trimDim: '#7E7454',
       accent: '#DFE6EF', glow: '#A9C4E6', dust: '#B9C8DD'
     }
   };
