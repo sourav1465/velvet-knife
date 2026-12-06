@@ -93,6 +93,21 @@ Those are optimal routes; a first run that reads the room and hides a body runs 
 | Long run, 30 s hidden in a curtain, patrols live | 1,099 rAF callbacks (~36 fps in SwiftShader), heap 4.21 → 4.42 MB, no errors, player alive |
 | Geometry | `node tools/check-levels.js` → all seven plans pass; every alarm spawn starts on walkable ground |
 
+## Live deployment
+
+After `main` was pushed at 18:59 UTC on 6 December 2026, the published build was checked at
+`https://sourav1465.github.io/velvet-knife/` in a fresh headless Chrome profile:
+
+| Check | Result |
+|---|---|
+| Live version | `VK.VERSION` is `2.0.0`; README on the site starts “Version 2.0” |
+| Live boot | Title, ledger with seven rows, Playfair font check true |
+| Live job | Enter starts job I: 4 guards, dash object, 2 coins, state `play` |
+| Live completion | Target strike and exit reach the end card (`ghost` on the run checked) |
+| Live phone | 844×390 touch viewport: `Input.isTouch` true, Begin tap starts job I |
+| Live offline | After one visit, offline reload boots with `Game.started` true |
+| Live errors | No console errors, no page errors, no failed requests |
+
 ## Screenshots
 
 Taken from the running build: `title` (with the ledger), `gilded-hour`, `ivory-club`,
