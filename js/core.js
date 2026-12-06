@@ -67,6 +67,8 @@
   };
 
 
+  VK.VERSION = '2.0.0';
+
   VK.Core = {
     TAU: TAU,
     clamp: clamp, clamp01: clamp01, lerp: lerp,

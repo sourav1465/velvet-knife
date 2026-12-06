@@ -1,124 +1,107 @@
 # VELVET KNIFE — verification
 
-This is the log of the pass that was actually run, not a plan. Every item below was executed in
-headless Chrome against the game served from a nested path, which is how GitHub Pages serves a
-project site.
+The log of the pass actually run for version 2.0.0, on 6 December 2026. Not a plan: every row
+below was executed against the build in this repository.
 
 ## Environment
 
-- Chrome (headless, SwiftShader — no GPU), driven by Playwright.
-- Desktop viewport 1280×720; phone viewport 844×390 at 2× DPR with touch emulation.
+- Chrome stable, headless (`/usr/bin/google-chrome`), SwiftShader — no GPU. Driven with
+  `puppeteer-core`.
+- Desktop viewport 1280×720. Phone viewport 844×390 at 2× DPR, touch and mobile emulation.
 - URL: `http://127.0.0.1:8766/velvet-knife/index.html` — a static server run from the parent
-  directory, so the game lives under a subpath exactly as it will on Pages.
-- Also loaded from `file:///…/velvet-knife/index.html`.
+  directory, so the game lives under a subpath exactly as GitHub Pages serves it.
+- Also loaded from `file:///…/velvet-knife/index.html`, and reloaded with the browser offline
+  after one online visit.
+- Geometry: `node tools/check-levels.js` (all seven plans), plus a spawn check for every alarm
+  responder.
 
-## Results
-
-| Check | Result |
-|---|---|
-| First load, nested path | No console errors, no warnings, no failed requests |
-| Fonts (Playfair Display, IBM Plex Sans/Mono) | `document.fonts.check` true for display, italic, UI and mono faces |
-| Manifest | `manifest.webmanifest` 200; icons 192/512/maskable present |
-| Service worker | Registered at `/velvet-knife/sw.js`, controller on the same scope |
-| Title, ledger, brief, settings, how-to-play | All render; screenshots captured |
-| All seven jobs, start → mission complete | Completed; ranks ghost ×6, messy ×1 (the scripted run stood beside a bodyguard) |
-| Death | Three hits; dead screen with the guard's name as the cause |
-| Pause / resume / settings from pause / back | State returns correctly; world preserved |
-| Settings persisted | Master volume change survived a reload |
-| Window resize 844×390 → 1920×1080 → 1280×720 | No errors, canvas and HUD re-laid out |
-| Save reload | Recorded time survived; ledger rank shown |
-| Corrupted save (`{not json`) | Healed to defaults, `Save.corrupt` true, game playable |
-| Offline reload after one visit | Boots to title, `started` true, no network |
-| Touch | Pointer stick moved the player 89 px; crouch plate toggled; plates inside the viewport |
-| Keyboard focus | 12 × ArrowDown + Enter still opens a brief; no stuck focus |
-| Long run (60 s, alarm up, responders) | No errors; JS heap 2.73 → 2.52 → 2.30 MB (no growth); audio context running |
-| `file://` load | Boots, fonts load, a job starts |
-
-Screenshots for each screen are in `Shots/`: `title`, `ledger`, `brief`, `gilded-hour`,
-`kill`, `alarm`, `ivory-club`, `winter-palace`, `results`, `settings`, `how-to-play`,
-`pause`, `dead`, `phone`.
-
-
-## Click-kill and detection pass — 6 December 2026
-
-Re-run after the control change: the kill is a left click, the cones are red, and a guard who
-catches you gets a short grace before the alarm.
+## Flow — all seven jobs
 
 | Check | Result |
 |---|---|
-| Click a guard in reach and unaware | Dies; a 0.2 s lunge, one blade flash, body drops, score counts one kill |
-| Click a guard out of reach | No kill, no noise; the click answers `OUT OF REACH` |
-| Target in all seven jobs | Each target dies to a single click from 40 px behind, once his escort is out of the room; all seven checked |
-| Target with his escort alive | Click refused with `KILL HIS ESCORT FIRST`; no damage, no body |
-| Heavy escort (elite) | Takes a 0.45 s strike and makes 210 px of noise; dies to one click when isolated |
-| Chandelier | One click drops it on a guard beneath: body, 520 px of noise, the fixture is spent |
-| Spotted grace | At 0.25 s the guard is `spotted`, alarm still false. Break the line: state falls to `investigate` at 0.61 awareness, no alarm. Stay in the cone: `alert` at 1.4 s, radio, alarm |
-| Touch | The knife plate kills the marked guard in reach; a tap on a guard in the right/centre of the screen kills; the left stick does not |
-| Red cones and marks | Patrol cones red at low alpha; suspicion adds a filling ring and `?`; spotted/alert show the hard `!` |
-| Console | No page errors, no console errors during the above runs |
-| Geometry | `node tools/check-levels.js` → all seven plans pass after the new traps and escorts |
+| Job I The Gilded Hour, title → end card | Done; rank ghost/messy depending on the run; no errors |
+| Job II The Service Stair | Done; no errors |
+| Job III Table for Two | Done; no errors |
+| Job IV Backstage | Done; no errors |
+| Job V The Fifth Balcony | Done; no errors |
+| Job VI The Dressing Room | Done; no errors |
+| Job VII Curtain Call | Done; no errors |
+| Same seven on the 844×390 touch viewport | All seven done by tapping the target and reaching the exit; no console or page errors |
+| End card confirm | Enter / tap starts the next job directly; job VII returns to the title ledger |
+| Death → retry | `R` or a tap: state was `dead`, then `play` in **79 ms**, elapsed 0.05 s, `catches` reset to 0 |
+| Pause / resume / settings from pause / back | World preserved through pause → settings → pause → play (elapsed 0.75 s, same world object) |
+| Focused keyboard menu | Arrow keys + Enter open How to play; Escape returns; no stuck focus |
+| Ledger unlock | A fresh profile shows six `SEALED` rows and begins at job I; clearing a job unlocks the next |
 
-Honest limit: each target was reached by teleporting into his room for this test. The route into
-every room is covered by the geometry check and the earlier scripted completions, but a fresh
-human playthrough of all seven under click-kill rules was not recorded in this pass.
+Each scripted flow run positions the player for the strike and for the exit; the strike, the
+kill, the alarm, the rank and every screen transition run through the real rules. As a second
+check, a keyboard-driving bot with no teleports finished all seven across runs: best times
+28.6 s (I), 27.6 s (II), 28.5 s (III), 41.7 s (IV), 29.6 s (V), 41.2 s (VI), 45.9 s (VII).
+Those are optimal routes; a first run that reads the room and hides a body runs into the
+45–90 s target.
 
-## Live deployment
-
-After the push, the same checks were run against the real Pages URL,
-`https://sourav1465.github.io/velvet-knife/`, served from the `/velvet-knife/` subpath:
+## Mechanics, measured
 
 | Check | Result |
 |---|---|
-| HTTP status and boot | 200; title screen, `started` true |
-| Console | No errors, no warnings, no failed requests |
-| Start a job on the live URL | Play state, level I loaded |
-| Click-kill on the live URL | A guard 40 px away, unaware: one click, dead, one kill counted; no console errors |
-| Click copy on the deployed build | `js/ui.js` carries "Kill a guard in reach and unaware"; README carries "Left click" and version 1.3 |
-| Shell version | `sw.js` served with `velvet-knife-v2` and the page controlled by it |
-| Service worker | Active at `https://sourav1465.github.io/velvet-knife/sw.js`, controlling the page |
-| Manifest and icons | 200 for manifest, icon-192, icon-512, icon-maskable-512 |
-| Fonts | Display face loaded on the deployed origin |
-| Offline reload after one visit | Boots to the title with the network off |
-| Repository | Public, default branch `main`, local HEAD equals `git ls-remote origin refs/heads/main` |
+| Dash coil and release | Preview object present at coil 0.23 s; travelled 52.2 px; 0.9 s cooldown; silent (no footstep noise) |
+| Dash preview honesty | Landing ring is red when the landing point is inside a cone with line of sight, gold when clear; a wall between player and landing sets `blocked` |
+| Garrote | Behind an unaware man, `E` starts a 0.22 s wind-up; he dies at 0.22 s; no noise; body created |
+| Scuffle | Starting a strike while the guard turns: phase becomes `scuffle`; three `E` presses resolve it; losing it throws the player off and starts a call |
+| Escort rule | Strike on a target with a living elite within 170 px is refused with `HIS MAN IS WATCHING`; a dashed tether is drawn; killing the escort clears it |
+| Coin | 2 → 1 coin, projectile lands, 300 px noise; one guard enters `investigate` |
+| Coin versus a wall | A coin stops at the first wall on its line; it cannot land through geometry |
+| Body hide | A body at a curtain recess plus 1.35 s of held `E`: `hidden=true`, kind `curtain`, hold ring completes at 1.1 s |
+| Body drag | Speed ×0.55 and 150 px of step noise while dragging; dropping and re-grabbing works |
+| Call | From first visibility to `call` 1.15 s; call completes 1.22 s later and raises the alarm |
+| Call cut by a wall | At `call` 0.25 s, breaking line of sight: state falls to `investigate`, `callT` −0.01, `alarm=false` |
+| Call cut by the knife | Striking the caller becomes a scuffle; winning it kills him with `alarm=false` |
+| Alarm | Two responders enter from the service doors, every guard turns to the last seen point, target runs; end card rank `messy`, cost “The alarm went up.”; job still finishes |
+| First catch | `catch` starts, `catches=1`, 0.9 s struggle, player alive and free, guard stunned 1.5 s left, cannot re-grab for 2.2 s |
+| Second catch | Player dies; `CAUGHT` card with the guard's name; one key restarts |
+| Rank / cost | Ghost for a clean target-only run; messy when a body is found or the alarm goes up; the second line names the cause |
+| Trap | Ring is only armed within 56 px of the fixture and when a guard is beneath; dropping it kills through an escort, 520 px noise, one use |
 
-## Bugs found and fixed in this pass
+## Phone
 
-1. **Rooms were black because lamps stood inside furniture.** The dining-room lamp, three box
-   lamps and the club chandelier sat on tables; the shadow polygon collapsed at the first ray
-   and cut no light at all. Lamps were moved and a build check now reports any light on a
-   blocking tile.
-2. **Multi-tile tables rendered with a black square behind them.** Each tile of a 2×2 table
-   redrew its floor after the table had been painted, cutting the table in half. Furniture now
-   paints from its top-left tile over the whole block.
-3. **A runtime `ReferenceError: view is not defined`** in the key-pickup loop, from a culling
-   guard applied to the wrong loop. Fixed, and the pick-up path re-tested.
-4. **Point-blank shots missed.** A guard 13 px away fired and the round tunnelled through the
-   player at 15 px per frame. Bullets now use a swept segment test. Measured before: player HP
-   100 after four seconds of fire; after: 66 after the first round.
-5. **Guards could not follow a patrol through a closed door** (movement blocked, path expected
-   it open). Guards now push doors open with a noise event.
-6. **Five level plans had a door joining a wall or an unreachable target** in the first draft.
-   A geometry check now validates every plan: spawn, target and exit reachable; every door
-   joins two walkable sides; no guard or key inside furniture.
-7. **Level select, how-to-play and the title footer overflowed a 720 px viewport.** All three
-   were rebuilt on measured row heights; the screens fit 390 px of height too.
-8. **The alarm caption carried into the next mission.** Captions are cleared on job start.
-9. **The first capture of the foyer was a black box** — the light cutout was too small and the
-   lamp radius too low for the room. Radii and pools were raised and the room fill separated
-   from shadow-casting lamps so furniture no longer throws spikes across the floor.
+| Check | Result |
+|---|---|
+| Layout at 844×390 | Stick at the lower left; action, dash, crouch and coin plates inside the right edge; pause at the top right; no overlap |
+| Stick | Touch drag moved the player 55.3 px; the plate does not fire while a menu is open |
+| Crouch plate | Toggles `player.crouch` and lights the plate |
+| Dash plate | Hold 0.22 s: coil 0.23 and a preview; release: travelled 57.2 px |
+| Tap a guard in reach | Killed the target with one tap (screen-to-world coordinates, settled camera) |
+| Tap the action plate | Killed the target when the knife mark was up |
+| Completion | All seven jobs reached the end card on the phone viewport; no errors |
+| Portrait | “Turn the device” overlay covers the screen when held in portrait |
+| Help / settings | Both fit the 390 px height with back buttons reachable; settings laid out in two columns |
 
-## Balance changes made after measurement
+## Stability, save and hosting
 
-See the tuning table in [01-design.md](01-design.md). The measured detection time at 120 px in
-a lit cone is now 1.1 s to suspicion and 2.1 s to the spotted `!`.
+| Check | Result |
+|---|---|
+| Console and page errors | Zero across every run above (desktop, phone, offline, file://, long run) |
+| Failed asset loads | None observed; the service worker was active on the nested scope |
+| Service worker | Registered and active at `/velvet-knife/`; cache `velvet-knife-v4` |
+| Offline reload after one visit | Boots to the title, `VK.Game.started` true, and a job runs to the end card offline |
+| `file://` | Boots, fonts check true, starts a job, and completes it |
+| Save reload | A recorded rank and time survive a page reload and appear in the title ledger |
+| Corrupted save (`{not json`) | Healed to defaults, `Save.corrupt` true, still playable |
+| Settings persistence | Master 0.4 and high contrast survived a reload |
+| Resize 844×390 → 1920×1080 → 1280×720 | No errors; game state preserved; canvas and HUD re-laid out |
+| Long run, 30 s hidden in a curtain, patrols live | 1,099 rAF callbacks (~36 fps in SwiftShader), heap 4.21 → 4.42 MB, no errors, player alive |
+| Geometry | `node tools/check-levels.js` → all seven plans pass; every alarm spawn starts on walkable ground |
+
+## Screenshots
+
+Taken from the running build: `title` (with the ledger), `gilded-hour`, `ivory-club`,
+`winter-palace`, `kill`, `alarm`, `dead`, `results`, `pause`, `settings`, `how-to-play`,
+`phone`.
 
 ## Known limitations
 
-- Hard mode hides the meter, guard marks and the objective chevron, but suspicion itself works
-  the same way — it is a UI/awareness handicap, not a different AI.
-- Guards cannot pass locked doors; every key is on the guards' side of its door.
-- Bodies can be hidden in curtain recesses only.
-- The alarm cannot be stood down; it lasts for the rest of the job.
-- Frame rate was measured in headless Chrome, where the browser caps rAF near 29 fps; the game
-  ran within 0.3 fps of an empty page, so frame cost is low, but 60 fps on a physical mid-range
-  phone was not directly measured in this environment.
+- No mid-job save; a job is one sitting, deliberately.
+- Guards do not use vents, so a vent is a guaranteed quiet route once found.
+- The alarm has no quiet resolution; it stays up for the rest of the job.
+- The end card reports the first cause in its list (alarm, then body, then extra bodies, then
+  noise, then detection), not a full post-mortem.

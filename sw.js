@@ -1,7 +1,7 @@
 /* VELVET KNIFE — offline cache.
  * Bump CACHE when the shell changes: the old cache is dropped on activate.
  */
-const CACHE = 'velvet-knife-v2';
+const CACHE = 'velvet-knife-v4';
 const SHELL = [
   './',
   'index.html',

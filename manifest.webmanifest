@@ -1,7 +1,7 @@
 {
   "name": "VELVET KNIFE",
   "short_name": "VELVET KNIFE",
-  "description": "A top-down stealth assassination game. Seven houses, one knife.",
+  "description": "A top-down stealth assassination game. Seven houses, one knife, forty-five seconds of nerve.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

@@ -5,19 +5,19 @@ engine, no asset files: every wall, every light and every sound is generated in 
 
 **Play: <https://sourav1465.github.io/velvet-knife/>**
 
-Version 1.3 — click to kill, explicit red cones, the spotted grace and environmental kills.
+Version 2.0 — the mechanics and the flow, rebuilt: short floors, five verbs, a call you can
+cut, and a retry that costs one key.
 
 ![VELVET KNIFE](Shots/title.png)
 
 It is 1927. You are the Velvet Knife, and you have been given seven names. Each job is one
-floor plan: a target, a way in, a way out, and a house full of men who would rather you were
-not there. You have a knife, three coins, two smoke bombs and two rounds you would rather not
-use. A guard who sees you for two seconds will call the whole house down; three of his friends
-will finish you in the corridor. The only clean win is the one nobody watches.
+small floor: a target, two ways through, and three to five men who would rather you were not
+there. You have a knife and two coins. A guard who sees you starts a call; a call that lands
+brings the house down, and the job gets worse rather than lost. The only clean win is the one
+nobody watches.
 
-Each plan has more than one route — a main door and a service door, a vent, a locked shortcut,
-a crawl. The first job teaches you to crouch; the last one assumes you already know how to
-disappear.
+A job runs 45–90 seconds when you know the room. Death restarts it on one key, and the end card
+is two lines: what you earned, and the one thing that cost you above it.
 
 | The Gilded Hour | The Ivory Club |
 |---|---|
@@ -27,37 +27,49 @@ disappear.
 |---|---|
 | ![The Winter Palace](Shots/winter-palace.png) | ![Landscape phone](Shots/phone.png) |
 
+## The loop
+
+```
+title + ledger  →  job (one floor, one target, one way out)
+                     ├─ seen → a call → cut it, or the alarm
+                     ├─ caught once → a chase you break
+                     ├─ caught twice → CAUGHT → R / tap → the same job
+                     └─ target down → the door → two lines → the next job
+```
+
+The ledger lives on the title screen. There is no briefing sheet and no level select: the
+objective is one line in the HUD, and the first job teaches each verb the first time it is
+usable.
+
 ## Controls
 
 | Desktop | Action |
 |---|---|
 | `W A S D` / arrows | Move |
 | Mouse | Aim |
-| Left click | Kill a guard in reach and unaware; drop a lamp on one beneath |
-| `Shift` | Run — loud |
-| `C` or `Ctrl` | Crouch — silent, harder to see · hold still to watch |
-| `Q` | Throw a coin |
-| `X` | Drop smoke |
-| `Z` | Fire the pistol |
+| `Shift` | Dash. Hold to coil and see the landing; release to cross. Red ring means seen |
+| `C` or `Ctrl` | Crouch — silent, slow, low cover hides you |
+| `E` | Strike / drag a body / open a door / drop a lamp / leave. Hold to hide a body |
+| `Q` | Throw a coin (two per job) |
 | `Esc` | Pause |
 
-On a phone in landscape the left thumb is a stick and a tap on a guard kills him. The plates
-at the bottom right are the contextual action, crouch, coin, smoke and pistol. The full table, including menu keys and settings,
-is in [Docs/02-controls.md](Docs/02-controls.md).
+On a phone in landscape the left thumb is the stick; the right hand has one large action
+plate, plus dash, crouch and coin. Tap a guard in reach to strike him. A job is completable
+with the stick and the action plate. The full table is in
+[Docs/02-controls.md](Docs/02-controls.md).
 
 ## The seven jobs
 
 1. **The Gilded Hour** — the Marlowe Estate. Lord Ambrose Vane, alone in his study.
-2. **The Service Stair** — the same house, one floor up. Doctor Edmund Rusk, behind a locked door.
-3. **Table for Two** — the Ivory Club. Silas Crane holds court in a locked office.
+2. **The Service Stair** — the same house, one floor up. Doctor Edmund Rusk, behind a watch.
+3. **Table for Two** — the Ivory Club. Silas Crane holds court behind his bodyguard.
 4. **Backstage** — below the stage. Mister Fenn, with two men on his door.
 5. **The Fifth Balcony** — the Winter Palace. Countess Ilse Varga watches the second act.
-6. **The Dressing Room** — the star's room, no window, two guards facing the only door.
+6. **The Dressing Room** — the star's room, two men facing the only door.
 7. **Curtain Call** — the manager's floor. The Impresario knows you are coming.
 
-Each job is ranked **ghost**, **silent** or **messy**. Ranks and best times are kept in the
-ledger; closing all seven opens hard mode, which removes the detection meter, the guard marks
-and the objective chevron.
+Each job is ranked **ghost**, **silent** or **messy**. The rank and best time are kept in the
+ledger; closing all seven opens hard mode, which removes the exposure meter and the guard marks.
 
 ## What it is under the hood
 
@@ -67,17 +79,17 @@ runs. It installs as an app and plays offline after the first visit, because eve
 is in the repository: the two typefaces are self-hosted woff2 files, the icons are PNGs drawn
 from a vector, and the art and audio are made at runtime.
 
-Levels are hand-set floor plans, not generated: rooms, corridors, furniture, doors and lamps
-are described in `js/levels.js` and turned into tiles by a small builder that walls every edge.
-Guard sight, the light map and the cones you see on screen all come from the same ray caster,
-so what looks like shadow is shadow.
+Levels are hand-set floor plans, not generated: rooms, furniture, doors and lamps are described
+in `js/levels.js` and turned into tiles by a small builder that walls every edge. Guard sight,
+the light map and the cones you see on screen all come from the same ray caster, so what looks
+like shadow is shadow.
 
 ```
 index.html            one page, script order
 css/game.css          shell and self-hosted faces
 js/                   core, engine, theme, save, audio, input, sight, levels,
                       entities, ai, ui, game
-Docs/                 design, controls, architecture, verification
+Docs/                 design, controls, architecture, mechanics, verification
 Shots/                screenshots taken from the running game
 tools/check-levels.js geometry check for all seven plans
 ```
@@ -96,10 +108,11 @@ To match how Pages serves it, run the server one directory up and open
 
 ## Docs
 
-- [Design](Docs/01-design.md) — the loop, the systems, the seven jobs, the tuning log
+- [Design](Docs/01-design.md) — the loop, the seven jobs, rank and the house
 - [Controls](Docs/02-controls.md) — desktop and touch, and the settings
 - [Architecture](Docs/03-architecture.md) — modules, the loop, sight, AI, save, PWA
-- [Verification](Docs/05-verification.md) — what was run, what broke, what was fixed
+- [Mechanics](Docs/06-mechanics.md) — the second-cut rulebook, with numbers
+- [Verification](Docs/05-verification.md) — the pass that was actually run
 - [Art direction](Docs/00-art-direction.md) — palette, type, spacing and the rules
 
 ## Licence

@@ -5,59 +5,59 @@
 | Input | Action |
 |---|---|
 | `W A S D` / arrows | Move |
-| Mouse | Aim (the knife, a thrown coin, the pistol) |
-| `Shift` + move | Run. Fast, loud; a guard three rooms away can hear it |
-| `C` or `Ctrl` (hold) | Crouch. Silent, smaller, and low furniture breaks the line of sight |
-| Left click | Kill a guard within a step who has not seen you. Click a lamp or chandelier over a guard to drop it |
-| `E` | Contextual: open or close a door, take a key, drag or hide a body, leave through the exit |
-| `Q` | Throw a coin toward the cursor (three per job) |
-| `X` | Drop smoke at your feet (two per job) |
-| `Z` | Fire the pistol toward the cursor (two rounds) |
+| Mouse | Aim (the knife, a thrown coin) |
+| `Shift` (hold / release) | Coil a dash, then release to cross 64 px. A red landing ring means a cone or lamp would see you there; gold means clear |
+| `C` or `Ctrl` (hold) | Crouch. Silent, slow, and low furniture hides you |
+| Left click | Strike a guard in reach and unaware; click a lamp ring to drop it on a man below |
+| `E` | Contextual: strike / drag or let go of a body / open or close a door / drop a lamp / leave. Hold near a body in shadow to hide it |
+| `Q` | Throw a coin toward the cursor (two per job) |
 | `Esc` | Pause |
-| `↑ ↓` / `W S` in menus | Move the selection |
-| `Enter` / `Space` | Confirm |
-| `Esc` / `Backspace` | Back |
 
-A guard within a step who has not seen you gets a gold ring and a `CLICK` mark; click him to
-strike. The strike is a short lunge — a fifth of a second, longer against a heavy escort — and
-you are rooted for it, so a second man may catch you mid-move. Clicking a guard who is out of
-reach, has seen you, or is shielded by his escort does nothing but tell you why.
-
-The prompt above the gear strip always names the action `E` will take. It is contextual in this
-order: leave → body → key → door. It also names a lamp that can be dropped on a guard below.
+The prompt above the floor names what `E` will do and changes with what is nearest: the exit,
+a strike, a lamp, a body, a door. A gold ring and a small `E` mark a man you can strike; the
+ring closes over the wind-up, so you can see the risk before it lands.
 
 ## Touch (landscape)
 
 | Control | Action |
 |---|---|
-| Left thumb, anywhere in the lower-left half | Virtual stick — move |
-| Tap a guard | Kill him if he is in reach and unaware |
-| Knife plate (large, bottom right) | Contextual action, same order as `E` |
-| Eye plate | Toggle crouch |
-| Coin plate | Throw a coin in the direction you last moved |
-| Smoke plate | Drop smoke |
-| Pistol plate | Fire in the direction you last moved |
+| Left thumb, anywhere in the lower-left half | Stick — move |
+| Tap a guard in reach | Strike him |
+| Large action plate (bottom right) | Contextual action, same order as `E`. Hold it to hide a body |
+| Dash plate | Hold to coil, release to dash. The plate fills while it charges |
+| Eye plate | Toggle crouch (lit when crouched) |
+| Coin plate | Throw a coin in the direction you last moved; the count sits in the corner |
 | Square at the top right | Pause |
 
-The action plates are squares with a hairline border, not circles, so they do not read as
-console buttons. Counts sit in the corner of the coin, smoke and pistol plates. The game asks
-you to turn the device if it is held in portrait.
+The plates are squares with a hairline border, not circles, so they do not read as console
+buttons. Every prompt names the touch verb (`Tap`, `Hold`), never a key. The default viewport is
+844×390 and every plate sits inside it; the game asks you to turn the device if it is held in
+portrait. A job is completable with the stick and the action plate; dash, crouch and coin are
+the same verbs, not extra ones.
 
 ## House rules
 
-- **The cone is the threat.** Cones are red on purpose. If you can see a guard's light, he can see you.
-- **Break the line when the ring fills.** A ring over a guard is his suspicion; at full it turns
-  into a red `!` and you have under a second to put a wall between you before he shouts.
-- **The click has weight.** You cannot click twice in a beat: the lunge roots you. Kill the man
-  who can see you first, or wait until he turns.
-- **Some men are braced.** A heavier escort takes a longer strike. The target will not fall while
-  his escort is within a room — kill the escort, or drop a lamp on him, first.
-- **Crouch behind, not in front.** Low furniture blocks a crouched silhouette, not a standing
-  one.
-- **Make him look elsewhere.** A coin is cheaper than a body.
-- **A door is a sound.** Open it when the nearest guard is walking away, not toward you.
-- **Hide the body before you move on.** A body in the light is a body found.
-- **Break the line.** When the meter starts to fill, put a wall between you; suspicion drains.
+- **The cone is the threat.** Red cones are deliberate. If you can see a guard's light, he can
+  see you.
+- **Read the edge, not the middle.** The near end fills a ring fast; the far end is survivable.
+  Break the line and the ring drains.
+- **A full ring is a call.** He stops, points and reaches for the radio for 1.3 s. Kill him, or
+  put a wall between you before it finishes. The red ring around him and the bar at the top of
+  the screen are the same clock.
+- **The dash is committed.** Hold `Shift` to see where you will land; the ring is red where a
+  cone or lamp would see you. You cannot steer it, and it has a cooldown.
+- **The strike has a wind-up.** You are rooted for it. If he turns to face you, it becomes a
+  scuffle: press the action three times in a second or he throws you off and starts a call.
+- **Some men are braced.** The target will not fall while an elite escort is within 170 px — a
+  dashed tether shows it. Kill the escort, drop a lamp, or split them.
+- **A body in light is evidence.** Drag it at half speed and hide it in shadow; the hold is 1.1
+  seconds and you are standing still for it.
+- **A coin buys a gap, not a kill.** It makes 300 px of noise and pulls one man off his line.
+  You have two.
+- **Being caught once is a chase.** Struggle free, then break line of sight. The second grab in
+  a job is death; `R` or a tap restarts the same job immediately.
+- **The alarm is a worse job, not a lost one.** The rank is gone; the target and the door are
+  not.
 
 ## Settings
 
@@ -67,6 +67,7 @@ you to turn the device if it is held in portrait.
 | Screen shake | Off removes camera shake entirely |
 | Reduced motion | No shake, no film grain, faster fades |
 | High contrast | Lighter vignette, stronger cones, a dark plate behind the HUD |
-| Sound captions | One-line captions for glass, shots and the alarm |
+| Sound captions | One-line captions for glass, calls and the alarm |
 
-Settings are saved to the profile as they change.
+Settings are saved to the profile as they change. On a phone the same screen is laid out in two
+columns so every control fits without scrolling.
