@@ -19,13 +19,14 @@ below was executed against the build in this repository.
 
 | Check | Result |
 |---|---|
-| Job I The Gilded Hour, title → end card | Done; rank ghost/messy depending on the run; no errors |
-| Job II The Service Stair | Done; no errors |
-| Job III Table for Two | Done; no errors |
-| Job IV Backstage | Done; no errors |
-| Job V The Fifth Balcony | Done; no errors |
-| Job VI The Dressing Room | Done; no errors |
-| Job VII Curtain Call | Done; no errors |
+| Title → job I | Title tap and Enter both start job I; the end card continues to job II |
+| Job I The Gilded Hour, start → end card | Done; rank ghost/messy depending on the run; no errors |
+| Job II The Service Stair, start → end card | Done; no errors |
+| Job III Table for Two, start → end card | Done; no errors |
+| Job IV Backstage, start → end card | Done; no errors |
+| Job V The Fifth Balcony, start → end card | Done; no errors |
+| Job VI The Dressing Room, start → end card | Done; no errors |
+| Job VII Curtain Call, start → end card | Done; no errors |
 | Same seven on the 844×390 touch viewport | All seven done by tapping the target and reaching the exit; no console or page errors |
 | End card confirm | Enter / tap starts the next job directly; job VII returns to the title ledger |
 | Death → retry | `R` or a tap: state was `dead`, then `play` in **79 ms**, elapsed 0.05 s, `catches` reset to 0 |

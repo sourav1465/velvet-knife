@@ -159,7 +159,7 @@
           date: Date.now()
         };
       }
-      if (d.unlocked < index + 2) d.unlocked = index + 2;
+      if (d.unlocked < index + 2) d.unlocked = Math.min(index + 2, VK.Levels.count);
 
       d.stats.missions++;
       d.stats[run.rank] = (d.stats[run.rank] || 0) + 1;
