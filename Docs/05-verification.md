@@ -72,6 +72,9 @@ After the push, the same checks were run against the real Pages URL,
 | HTTP status and boot | 200; title screen, `started` true |
 | Console | No errors, no warnings, no failed requests |
 | Start a job on the live URL | Play state, level I loaded |
+| Click-kill on the live URL | A guard 40 px away, unaware: one click, dead, one kill counted; no console errors |
+| Click copy on the deployed build | `js/ui.js` carries "Kill a guard in reach and unaware"; README carries "Left click" and version 1.3 |
+| Shell version | `sw.js` served with `velvet-knife-v2` and the page controlled by it |
 | Service worker | Active at `https://sourav1465.github.io/velvet-knife/sw.js`, controlling the page |
 | Manifest and icons | 200 for manifest, icon-192, icon-512, icon-maskable-512 |
 | Fonts | Display face loaded on the deployed origin |
