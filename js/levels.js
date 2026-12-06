@@ -23,7 +23,9 @@
       guards: [], lights: [], notes: spec.notes || [],
       target: spec.target, brief: spec.brief, hint: spec.hint,
       alarmSpawns: [],
-      par: spec.par || 180, dark: spec.dark || 0.1
+      par: spec.par || 180, dark: spec.dark || 0.1,
+      rooms: spec.rooms || [],
+      traps: (spec.traps || []).map(function (t) { return { x: t.x * TS + 16, y: t.y * TS + 16, r: t.r, used: false }; })
     };
 
     function set(x, y, t) {
@@ -159,6 +161,7 @@
       brief: 'Lord Vane sold the Vesper family to the men who burned their house. Tonight he works late in his study, above the great hall. The household runs on a skeleton staff: one man in the hall, one in the east gallery, a butler in the dining room.',
       hint: 'Crouch through shadow. Wait for the hall guard to turn before crossing the light.',
       par: 210,
+      traps: [{ x: 20, y: 11, r: 90 }],
       spawn: { x: 19, y: 21 }, exit: { x: 19, y: 24 }, targetSpawn: { x: 34, y: 4 },
       rooms: [
         { x: 14, y: 17, w: 12, h: 7, tile: 'floor' },
@@ -220,6 +223,7 @@
       brief: 'Rusk keeps the estate\u2019s second ledger — the one that names the men who paid for the fire. He has taken the east suite and locked it. The housekeeper\u2019s key card is on her desk in the staff room, and the linen pantry has a vent that reaches the suite.',
       hint: 'The key card is in the staff room. From the pantry, crouch and slip into the vent.',
       par: 260,
+      traps: [{ x: 14, y: 5.5, r: 80 }],
       spawn: { x: 4, y: 21 }, exit: { x: 2, y: 22 }, targetSpawn: { x: 33, y: 6 },
       rooms: [
         { x: 2, y: 16, w: 10, h: 7, tile: 'floor' },
@@ -284,6 +288,7 @@
       brief: 'Crane launders the Vesper money through the club and keeps the only copy of the transfer ledger in his office. The floor is loud enough to cover a whisper, but the staff know every face. Get the key from the storeroom, reach the office, and leave the way you came.',
       hint: 'The office is locked. The key is in the storeroom, and there is a vent from the storeroom into the office.',
       par: 280,
+      traps: [{ x: 14, y: 10, r: 95 }],
       spawn: { x: 15, y: 23 }, exit: { x: 15, y: 23 }, targetSpawn: { x: 34, y: 6 },
       rooms: [
         { x: 3, y: 8, w: 25, h: 13, tile: 'floor' },
@@ -331,7 +336,7 @@
       guards: [
         { path: [[6, 13], [10, 17], [20, 17], [25, 13], [20, 9.5], [8, 9.5]], wait: 1.1, speed: 52, fov: 1.15, range: 310, name: 'Floor manager' },
         { path: [[22, 10.5], [14, 9.5], [7, 10.5], [6, 15.5]], wait: 1.6, speed: 46, fov: 1.1, range: 290, name: 'Barman' },
-        { path: [[33, 8]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: -1.57, name: 'Crane\u2019s bodyguard' },
+        { path: [[33, 8]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: -1.57, name: 'Crane\u2019s bodyguard', elite: true },
         { path: [[30, 18], [36, 18], [36, 14], [30, 14]], wait: 1, speed: 48, fov: 1.15, range: 300, name: 'Storeroom hand' },
         { path: [[34, 6], [31.5, 5], [34, 4]], type: 'target', wait: 2.2, speed: 22, fov: 0.85, range: 180, name: 'Silas Crane' }
       ],
@@ -353,6 +358,7 @@
       brief: 'Fenn moved Crane\u2019s papers below the stage when the raid was announced. The dressing room is guarded by two men and locked from the corridor. The prop room has the key. The boiler room is a dead end unless you use the crawl.',
       hint: 'Take the key from the prop room. Two bodyguards face the dressing-room door — smoke them or go through the crawl.',
       par: 300,
+      traps: [{ x: 20, y: 11, r: 75 }],
       spawn: { x: 3, y: 21 }, exit: { x: 3, y: 21 }, targetSpawn: { x: 34, y: 6 },
       rooms: [
         { x: 3, y: 19, w: 24, h: 3, tile: 'floor' },
@@ -396,8 +402,8 @@
         { path: [[15, 20], [25, 20], [25, 19.3], [15, 19.3]], wait: 0.9, speed: 54, fov: 1.15, range: 310, name: 'Bouncer' },
         { path: [[14, 11], [26, 11]], wait: 1.4, speed: 50, fov: 1.2, range: 320, name: 'Stage hand' },
         { path: [[30, 18], [35, 18], [35, 21], [30, 21]], wait: 1.3, speed: 44, fov: 1.1, range: 280, name: 'Prop hand' },
-        { path: [[31, 8]], wait: 2, speed: 0, fov: 1.2, range: 310, facing: 1.57, name: 'Fenn\u2019s first man' },
-        { path: [[34, 8]], wait: 2, speed: 0, fov: 1.2, range: 310, facing: 1.57, name: 'Fenn\u2019s second man' },
+        { path: [[31, 8]], wait: 2, speed: 0, fov: 1.2, range: 310, facing: 1.57, name: 'Fenn\u2019s first man', elite: true },
+        { path: [[34, 8]], wait: 2, speed: 0, fov: 1.2, range: 310, facing: 1.57, name: 'Fenn\u2019s second man', elite: true },
         { path: [[33, 5], [31, 6], [35, 4]], type: 'target', wait: 2, speed: 20, fov: 0.85, range: 170, name: 'Mister Fenn' }
       ],
       keys: [{ x: 36, y: 22, id: 'dressing', label: 'Dressing room key' }],
@@ -418,6 +424,7 @@
       brief: 'The Countess signed the order that emptied the Vesper house before the fire. She never misses the second act. Reach the royal box during the aria \u2014 the orchestra covers a great deal \u2014 and be off the balcony before the interval.',
       hint: 'The royal box is on the fifth balcony. The foyer stair is exposed; the east stair is not.',
       par: 320,
+      traps: [{ x: 22, y: 13, r: 80 }],
       spawn: { x: 6, y: 22 }, exit: { x: 6, y: 22 }, targetSpawn: { x: 35, y: 6 },
       rooms: [
         { x: 4, y: 18, w: 16, h: 6, tile: 'carpet' },
@@ -474,7 +481,7 @@
         { path: [[6, 20], [18, 20]], wait: 1.4, speed: 44, fov: 1.15, range: 300, name: 'Foyer steward' },
         { path: [[24, 21], [36, 21], [36, 20], [24, 20]], wait: 1, speed: 48, fov: 1.15, range: 300, name: 'Cloakroom girl' },
         { path: [[12, 12], [22, 12], [32, 12]], wait: 1.3, speed: 50, fov: 1.2, range: 330, name: 'Balcony usher' },
-        { path: [[31, 5]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: -1.57, name: 'The Countess\u2019s man' },
+        { path: [[31, 5]], wait: 2, speed: 0, fov: 1.15, range: 300, facing: -1.57, name: 'The Countess\u2019s man', elite: true },
         { path: [[35, 6], [34, 8], [36, 8]], type: 'target', wait: 2.6, speed: 18, fov: 0.85, range: 170, name: 'Countess Ilse Varga' }
       ],
       keys: [{ x: 21, y: 7, id: 'royal', label: 'Box key' }],
@@ -495,6 +502,7 @@
       brief: 'Hess paid the arsonists and kept a receipt. He is in the star\u2019s dressing room, behind two men who never turn their backs. The corridor is patrolled; the crawl beneath it is not. Smoke, or the crawl, or both.',
       hint: 'Two guards face the only door. Drop smoke and move, or take the crawl along the south wall.',
       par: 340,
+      traps: [{ x: 10, y: 13, r: 80 }],
       spawn: { x: 5, y: 21 }, exit: { x: 5, y: 21 }, targetSpawn: { x: 33, y: 19 },
       rooms: [
         { x: 4, y: 4, w: 20, h: 6, tile: 'floor' },
@@ -542,8 +550,8 @@
         { path: [[28, 13], [18, 14], [6, 14]], wait: 1.4, speed: 48, fov: 1.15, range: 310, name: 'Corridor man' },
         { path: [[5, 19], [11, 19], [11, 21], [5, 21]], wait: 1.2, speed: 44, fov: 1.15, range: 290, name: 'Prop hand' },
         { path: [[22, 8], [12, 8]], wait: 1.6, speed: 46, fov: 1.2, range: 320, name: 'Stage hand' },
-        { path: [[31, 20]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Hess\u2019s first man' },
-        { path: [[33, 20]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Hess\u2019s second man' },
+        { path: [[31, 20]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Hess\u2019s first man', elite: true },
+        { path: [[33, 20]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Hess\u2019s second man', elite: true },
         { path: [[33, 17], [31, 18], [35, 18]], type: 'target', wait: 1.8, speed: 18, fov: 0.9, range: 180, name: 'Baron Otto Hess' }
       ],
       keys: [],
@@ -564,6 +572,7 @@
       brief: 'The Impresario is the last name on the ledger and the first to know you are coming. His office sits above the gallery, behind a locked door. The house is awake: four men on the floor, two at his door, and an alarm that brings more. Kill him, take the ledger, and get out through the entrance hall.',
       hint: 'The manager\u2019s key is in the archive. The alarm brings three more men \u2014 do not let it ring.',
       par: 420,
+      traps: [{ x: 16, y: 16, r: 85 }, { x: 36, y: 7, r: 70 }],
       spawn: { x: 6, y: 24 }, exit: { x: 6, y: 24 }, targetSpawn: { x: 36, y: 7 },
       rooms: [
         { x: 5, y: 21, w: 14, h: 5, tile: 'carpet' },
@@ -624,7 +633,7 @@
         { path: [[12, 16], [24, 16], [30, 16]], wait: 1.3, speed: 50, fov: 1.2, range: 320, name: 'Gallery guard' },
         { path: [[14, 10], [28, 10]], wait: 1.4, speed: 52, fov: 1.2, range: 320, name: 'Upper guard' },
         { path: [[36, 18]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: -1.57, name: 'Stair guard' },
-        { path: [[33, 8]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Office guard' },
+        { path: [[33, 8]], wait: 2, speed: 0, fov: 1.2, range: 320, facing: 1.57, name: 'Office guard', elite: true },
         { path: [[36, 7], [34, 5], [38, 6]], type: 'target', wait: 1.8, speed: 20, fov: 0.9, range: 180, name: 'The Impresario' }
       ],
       keys: [{ x: 8, y: 5, id: 'manager', label: 'Manager\u2019s key' }],
@@ -1218,6 +1227,15 @@
       g.beginPath();
       g.moveTo(tpx, tpy - 3.4); g.lineTo(tpx + 3.4, tpy); g.lineTo(tpx, tpy + 3.4); g.lineTo(tpx - 3.4, tpy);
       g.closePath(); g.fill();
+      if (opts.exit) {
+        var expx = ox + opts.exit.x / level.TS * s, expy = oy + opts.exit.y / level.TS * s;
+        g.strokeStyle = 'rgba(214,178,106,0.4)';
+        g.setLineDash([3, 4]);
+        g.beginPath(); g.moveTo(tpx, tpy); g.lineTo(expx, expy); g.stroke();
+        g.setLineDash([]);
+        g.fillStyle = '#D6B26A';
+        g.fillRect(expx - 2.5, expy - 2.5, 5, 5);
+      }
     }
     g.restore();
   }

@@ -173,6 +173,17 @@
       noiseHit(0.16, 900, 'lowpass', 0.1, t + 0.01, 0.8);
       blip(70, 0.4, 'sine', 0.12, t + 0.04, 40);
     },
+    garrote: function () {
+      var t = now();
+      noiseHit(0.22, 1400, 'bandpass', 0.05, t, 0.5);
+      blip(90, 0.3, 'sine', 0.05, t + 0.05, 55);
+      noiseHit(0.35, 300, 'lowpass', 0.03, t + 0.12, 0.5);
+    },
+    ready: function () {
+      var t = now();
+      blip(1760, 0.045, 'sine', 0.022, t);
+      blip(2349, 0.07, 'sine', 0.016, t + 0.055);
+    },
     knifeDraw: function () {
       var t = now();
       var o = A.ctx.createOscillator(); o.type = 'triangle';
@@ -303,6 +314,17 @@
       base.forEach(function (f, i) { blip(f, 0.7, 'triangle', 0.045, t + i * 0.1); });
     }
   };
+
+  /* Pull the score under a kill, then let it back up. */
+  A.duck = function (amount, seconds) {
+    if (!A.ready) return;
+    var t = now();
+    A.musicBus.gain.cancelScheduledValues(t);
+    A.musicBus.gain.setTargetAtTime(A._vol.music * 0.9 * A0duck(amount), t, 0.05);
+    A.musicBus.gain.setTargetAtTime(A._vol.music * 0.9, t + (seconds || 1), 0.25);
+  };
+
+  function A0duck(amount) { return Math.max(0, Math.min(1, amount)); }
 
   A.sfx = function (name, opts) {
     if (!A.ready) return;

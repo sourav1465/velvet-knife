@@ -19,7 +19,8 @@
 
   var STEP = 1 / 60;
   var MAX_STEPS = 4;
-  var INTERACT_RANGE = 36;
+  var INTERACT_RANGE = 46;
+
 
   var Game = {
     state: 'title',
@@ -119,12 +120,20 @@
       keys: level.keys.map(function (k) { return { x: k.x, y: k.y, id: k.id, label: k.label, taken: false }; }),
       keyIds: {},
       target: null,
+      promptGuard: null,
+      lastPromptKind: null,
+      kill: null,
+      watchT: 0,
+      houseSearch: null,
+      slowmoT: 0,
+      pendingPopup: null,
+      lightsUp: 0,
       objectiveDone: false,
       exitActive: false,
       alarm: false,
       alarmT: 0,
       spottedKeys: {},
-      stats: { kills: 0, takedowns: 0, detections: 0, bodiesFound: 0, alarms: 0, shots: 0 },
+      stats: { kills: 0, takedowns: 0, detections: 0, bodiesFound: 0, alarms: 0, shots: 0, noises: 0 },
       lastDamageFrom: null,
       introT: 0,
       prompt: null,
@@ -136,11 +145,13 @@
     world.target = world.guards.filter(function (g) { return g.isTarget; })[0] || null;
     world.camera.snap(world.player.x, world.player.y);
 
-    world.hearNoise = function (x, y, radius, kind) {
+    world.hearNoise = function (x, y, radius, kind, fromPlayer) {
+      if (kind !== 'step' && fromPlayer) world.stats.noises++;
       AI.hearNoise(world, x, y, radius, kind);
       if (!Save.setting('subtitles')) return;
       if (kind === 'glass') UI.caption('Glass breaks.');
       else if (kind === 'shot') UI.caption('A shot, muffled by the walls.');
+      else if (kind === 'blade') UI.caption('A short, wet sound.');
     };
     world.spotted = function (g) {
       if (world.spottedKeys[g.key]) return;
@@ -218,19 +229,20 @@
         world.stats.takedowns++;
         Audio.sfx('takedown');
         Ent.spawnParticles(world, g.x, g.y, 6, { color: '#43151D', speed: 30, size: 2, life: 0.4 });
+      } else if (cause === 'blade') {
+        Audio.sfx('silenced');
+        Ent.spawnParticles(world, g.x, g.y, 8, { color: '#9E2530', speed: 50, size: 2, life: 0.45 });
+      } else if (cause === 'trap') {
+        Ent.spawnParticles(world, g.x, g.y, 10, { color: '#9E2530', speed: 60, size: 2, life: 0.5 });
       } else {
         Audio.sfx('silenced');
-        world.hearNoise(g.x, g.y, 240, 'shot');
+        world.hearNoise(g.x, g.y, 300, 'shot', true);
         Ent.spawnParticles(world, g.x, g.y, 8, { color: '#9E2530', speed: 60, size: 2, life: 0.45 });
       }
       if (g.isTarget) {
-        world.objectiveDone = true;
-        world.exitActive = true;
-        Ent.spawnPopup(world, 'TARGET DOWN — LEAVE', g.x, g.y - 34, '#D6B26A');
+        startHouseSearch(world, g);
         Audio.sfx('rank', 2);
         E.flash('#D6B26A', 0.12, 0.7);
-      } else {
-        Ent.spawnPopup(world, 'DOWN', g.x, g.y - 26, '#B7AD9A');
       }
     };
 
@@ -246,20 +258,228 @@
 
   /* --------------------------------------------------------- interactions */
 
+  var KILL_REACH = 46;
+
   function behind(g, x, y) {
     var to = Math.atan2(y - g.y, x - g.x);
-    return Math.abs(C.angleDiff(to, g.angle)) > 1.85;
+    return Math.abs(C.angleDiff(to, g.angle)) >= 1.35;
   }
 
-  function nearestGuard(world, range) {
-    var best = null, bestD = range;
+  function guardAt(world, x, y, radius) {
+    var best = null, bestD = radius;
     for (var i = 0; i < world.guards.length; i++) {
       var g = world.guards[i];
       if (g.dead) continue;
-      var d = C.dist(g.x, g.y, world.player.x, world.player.y);
+      var d = C.dist(g.x, g.y, x, y);
       if (d < bestD) { bestD = d; best = g; }
     }
     return best;
+  }
+
+  /* What a click on this guard would do, if anything. */
+  function canStrike(world, g) {
+    var p = world.player;
+    var d = C.dist(g.x, g.y, p.x, p.y);
+    if (d > KILL_REACH + (g.radius - 10)) return { ok: false, why: 'Out of reach' };
+    if (g.awareness >= 0.55 || g.state === 'alert' || g.state === 'spotted') {
+      return { ok: false, why: 'He has seen you' };
+    }
+    if (g.isTarget) {
+      for (var i = 0; i < world.guards.length; i++) {
+        var o = world.guards[i];
+        if (o === g || o.dead || !o.elite) continue;
+        if (C.dist(o.x, o.y, g.x, g.y) < 240) return { ok: false, why: 'Kill his escort first' };
+      }
+    }
+    var method = behind(g, p.x, p.y) ? 'garrote' : 'blade';
+    return {
+      ok: true,
+      method: method,
+      dur: g.elite ? 0.45 : (method === 'blade' ? 0.26 : 0.2)
+    };
+  }
+
+  function startStrike(world, g, plan) {
+    var p = world.player;
+    p.angle = Math.atan2(g.y - p.y, g.x - p.x);
+    p.locked = true;
+    p.vx = p.vy = 0;
+    world.kill = {
+      g: g, t: 0, dur: plan.dur, method: plan.method,
+      sx: p.x, sy: p.y,
+      tx: g.x - Math.cos(p.angle) * 9,
+      ty: g.y - Math.sin(p.angle) * 9
+    };
+    g.held = true;
+    VK.Audio.sfx(plan.method === 'blade' ? 'knifeDraw' : 'garrote');
+  }
+
+  function finishStrike(world) {
+    var k = world.kill;
+    if (!k) return;
+    var g = k.g, p = world.player;
+    g.held = false;
+    world.kill = null;
+    p.locked = false;
+    p.bladeT = 0.45;
+
+    world.stats.takedowns++;
+    world.killGuard(g, Math.atan2(g.y - p.y, g.x - p.x), k.method === 'garrote' ? 'takedown' : 'blade');
+    if (k.method === 'blade' || g.elite) {
+      world.hearNoise(g.x, g.y, g.elite ? 210 : 150, 'blade', true);
+    }
+    if (g.elite) VK.Audio.sfx('bodyDrop');
+    world.slowmoT = 0.16;
+    VK.Audio.duck(0.4, 1.0);
+    E.shake(3, 0.2);
+    E.flash('#D6B26A', 0.08, 0.3);
+  }
+
+  function updateStrike(world, dt) {
+    var k = world.kill;
+    if (!k) return;
+    var p = world.player, g = k.g;
+    if (!p.alive || g.dead) {
+      g.held = false;
+      world.kill = null;
+      p.locked = false;
+      return;
+    }
+    k.t += dt;
+    var f = C.clamp01(k.t / k.dur);
+    var ease = f * (2 - f);
+    // A short lunge into the guard, then hold.
+    p.x = C.lerp(k.sx, k.tx, ease);
+    p.y = C.lerp(k.sy, k.ty, ease);
+    p.exposure = 0.2;
+    if (k.t >= k.dur) finishStrike(world);
+  }
+
+  /* Left click (or a tap) in the world: a guard, a trap, or nothing. */
+  function handleWorldClick(world, sx, sy) {
+    if (world.kill || !world.player.alive) return;
+    var w = world.camera.screenToWorld(sx, sy, E.W, E.H);
+    if (VK.Input.isTouch) {
+      var layout = VK.Input.layout(E.W, E.H);
+      var names = ['interact', 'crouch', 'throw', 'smoke', 'pistol', 'pause'];
+      for (var b = 0; b < names.length; b++) {
+        var rect = layout[names[b]];
+        if (C.dist(sx, sy, rect.x, rect.y) < rect.r + 14) return;
+      }
+    }
+    var g = guardAt(world, w.x, w.y, 18);
+    if (g) {
+      var plan = canStrike(world, g);
+      if (plan.ok) { startStrike(world, g, plan); return; }
+      VK.Audio.sfx('locked');
+      Ent.spawnPopup(world, plan.why.toUpperCase(), g.x, g.y - 30, '#9E2530');
+      return;
+    }
+    tryTrap(world, w.x, w.y);
+  }
+
+  function startHouseSearch(world, body) {
+    world.objectiveDone = true;
+    world.exitActive = true;
+    var rooms = (world.level.rooms || []).filter(function (r) { return r.tile !== 'vent'; });
+    world.houseSearch = {
+      t: 0,
+      rooms: rooms.map(function (r) { return { x: r.x, y: r.y, w: r.w, h: r.h, lit: 0, on: false }; }),
+      next: 0,
+      turned: false,
+      doors: 0
+    };
+    world.pendingPopup = { text: 'TARGET DOWN — LEAVE', x: body.x, y: body.y - 34, color: '#D6B26A', t: 0.7 };
+
+    var best = null, bestD = Infinity;
+    world.guards.forEach(function (g) {
+      if (g.dead || g.isTarget) return;
+      var d = C.dist(g.x, g.y, body.x, body.y);
+      if (d < bestD) { bestD = d; best = g; }
+    });
+    if (best) {
+      best.state = 'search';
+      best.awareness = Math.max(best.awareness, 0.5);
+      best.investigate = { x: body.x, y: body.y };
+      best.searchPoint = null;
+      best.waitT = 10;
+      best.path = null;
+    }
+  }
+
+  function updateHouseSearch(world, dt) {
+    var hs = world.houseSearch;
+    if (!hs) return;
+    hs.t = Math.min(12, hs.t + dt);
+    for (var i = 0; i < hs.rooms.length; i++) {
+      if (hs.rooms[i].on) hs.rooms[i].lit = C.damp(hs.rooms[i].lit, 1, 2.4, dt);
+    }
+    if (hs.next < hs.rooms.length && hs.t > 0.6 + hs.next * 0.5) {
+      hs.rooms[hs.next].on = true;
+      hs.next++;
+    }
+    if (!hs.turned && hs.t > 2.2) {
+      hs.turned = true;
+      world.guards.forEach(function (g) {
+        if (g.dead || g.isTarget) return;
+        if (C.dist(g.x, g.y, world.player.x, world.player.y) > 900) return;
+        if (g.state === 'patrol' || g.state === 'wait' || g.state === 'static' || g.state === 'return') {
+          g.state = 'search';
+          g.awareness = Math.max(g.awareness, 0.45);
+          g.investigate = { x: world.player.x, y: world.player.y };
+          g.searchPoint = null;
+          g.waitT = 9;
+          g.path = null;
+        }
+      });
+    }
+    if (hs.doors < 2 && ((hs.doors === 0 && hs.t > 3.1) || (hs.doors === 1 && hs.t > 5.3))) {
+      for (var j = 0; j < world.level.doors.length; j++) {
+        var d = world.level.doors[j];
+        if (!d.open || d.locked) continue;
+        if (C.dist(d.x, d.y, world.player.x, world.player.y) < 170) continue;
+        d.open = false;
+        world.level.open[d.ty * world.level.cols + d.tx] = false;
+        hs.doors++;
+        VK.Audio.sfx('door');
+        break;
+      }
+    }
+  }
+
+  /* A chandelier or lamp over a guard's head is a one-use kill. */
+  function tryTrap(world, x, y) {
+    var traps = world.level.traps || [];
+    for (var i = 0; i < traps.length; i++) {
+      var t = traps[i];
+      if (t.used) continue;
+      if (C.dist(x, y, t.x, t.y) > 24) continue;
+      if (C.dist(world.player.x, world.player.y, t.x, t.y) > 130) {
+        Ent.spawnPopup(world, 'TOO FAR', t.x, t.y - 20, '#B7AD9A');
+        return true;
+      }
+      var victim = null, bestD = t.r;
+      for (var j = 0; j < world.guards.length; j++) {
+        var g = world.guards[j];
+        if (g.dead) continue;
+        var d = C.dist(g.x, g.y, t.x, t.y);
+        if (d < bestD) { bestD = d; victim = g; }
+      }
+      if (!victim) {
+        Ent.spawnPopup(world, 'NO ONE BENEATH', t.x, t.y - 20, '#B7AD9A');
+        return true;
+      }
+      t.used = true;
+      world.stats.takedowns++;
+      world.killGuard(victim, Math.random() * C.TAU, 'trap');
+      world.hearNoise(t.x, t.y, 520, 'shot', true);
+      VK.Audio.sfx('shot');
+      world.slowmoT = 0.22;
+      E.shake(6, 0.35);
+      Ent.spawnParticles(world, t.x, t.y, 18, { color: '#D6B26A', speed: 90, size: 2, life: 0.6 });
+      return true;
+    }
+    return false;
   }
 
   function nearestBody(world, range) {
@@ -294,15 +514,21 @@
     return best;
   }
 
-  function nearHide(world, x, y, range) {
+  /* Real hiding places: a curtain recess, a wardrobe, a vent, or a room dark
+     enough to swallow a shape. */
+  function hideSpot(world, x, y) {
     var level = world.level;
     var tx = Math.floor(x / level.TS), ty = Math.floor(y / level.TS);
     for (var oy = -1; oy <= 1; oy++) {
       for (var ox = -1; ox <= 1; ox++) {
-        if (level.tiles[(ty + oy) * level.cols + tx + ox] === T.HIDE && C.dist(x, y, (tx + ox + 0.5) * level.TS, (ty + oy + 0.5) * level.TS) < range) return true;
+        var t = level.tiles[(ty + oy) * level.cols + tx + ox];
+        if (t === T.HIDE) return 'curtain';
+        if (t === T.VENT) return 'vent';
+        if (t === T.TALL) return 'wardrobe';
+        if (t === T.DARK && ox === 0 && oy === 0) return 'dark';
       }
     }
-    return false;
+    return null;
   }
 
   function computePrompt(world) {
@@ -315,20 +541,35 @@
       return;
     }
     p.blade = false;
-    var g = nearestGuard(world, INTERACT_RANGE + 6);
-    if (g && behind(g, p.x, p.y) && !g.isTarget) {
+    world.killHint = null;
+    for (var gi = 0; gi < world.guards.length; gi++) {
+      var gg = world.guards[gi];
+      if (gg.dead || C.dist(gg.x, gg.y, p.x, p.y) > KILL_REACH + (gg.radius - 10)) continue;
+      if (!canStrike(world, gg).ok) continue;
       p.blade = true;
-      world.prompt = { text: 'E — Take him quietly', kind: 'takedown' };
-      return;
+      world.killHint = gg;
+      break;
     }
-    if (g && g.isTarget && behind(g, p.x, p.y)) {
-      p.blade = true;
-      world.prompt = { text: 'E — The knife', kind: 'takedown' };
+
+    world.trapArmed = null;
+    var traps = world.level.traps || [];
+    for (var ti = 0; ti < traps.length; ti++) {
+      var tr = traps[ti];
+      if (tr.used || C.dist(p.x, p.y, tr.x, tr.y) > 130) continue;
+      for (var tj = 0; tj < world.guards.length; tj++) {
+        var tg = world.guards[tj];
+        if (!tg.dead && C.dist(tg.x, tg.y, tr.x, tr.y) < tr.r) { world.trapArmed = tr; break; }
+      }
+      if (world.trapArmed) break;
+    }
+    if (world.trapArmed) {
+      world.prompt = { text: 'Click — Drop the chandelier', kind: 'click' };
       return;
     }
     var b = nearestBody(world, INTERACT_RANGE + 4);
     if (b) {
-      if (nearHide(world, b.x, b.y, 54)) world.prompt = { text: 'E — Hide the body', kind: 'hide' };
+      var spot = hideSpot(world, b.x, b.y);
+      if (spot) world.prompt = { text: 'E — Hide in the ' + spot, kind: 'hide', spot: spot };
       else world.prompt = { text: p.drag ? 'E — Let go' : 'E — Drag the body', kind: 'drag' };
       return;
     }
@@ -345,24 +586,26 @@
     var p = world.player;
     if (!p.alive) return;
 
+    // On a phone the knife plate is the kill: no cursor to place on a man.
+    if (VK.Input.isTouch && world.killHint) {
+      var plan = canStrike(world, world.killHint);
+      if (plan.ok) { startStrike(world, world.killHint, plan); return; }
+    }
+
     if (world.exitActive && C.dist(p.x, p.y, world.level.exit.x, world.level.exit.y) < 44) {
       Game.complete();
-      return;
-    }
-    var g = nearestGuard(world, INTERACT_RANGE + 6);
-    if (g && behind(g, p.x, p.y)) {
-      world.killGuard(g, g.angle, 'takedown');
-      if (p.drag) p.drag = null;
       return;
     }
     var b = nearestBody(world, INTERACT_RANGE + 4);
     if (b) {
       if (p.drag === b) { p.drag = null; return; }
-      if (nearHide(world, b.x, b.y, 54)) {
+      var spot = hideSpot(world, b.x, b.y);
+      if (spot) {
         b.hidden = true;
+        b.hiddenKind = spot;
         p.drag = null;
         Audio.sfx('hide');
-        Ent.spawnPopup(world, 'HIDDEN', b.x, b.y - 20, '#8FA383');
+        Ent.spawnPopup(world, 'HIDDEN — ' + spot.toUpperCase(), b.x, b.y - 20, '#8FA383');
         return;
       }
       p.drag = b;
@@ -389,7 +632,7 @@
       d.open = !d.open;
       world.level.open[d.ty * world.level.cols + d.tx] = d.open;
       Audio.sfx('door');
-      world.hearNoise(d.x, d.y, 150, 'door');
+      world.hearNoise(d.x, d.y, 150, 'door', true);
     }
   }
 
@@ -413,7 +656,7 @@
     p.tools.smoke--;
     p.cooldowns.smoke = 1.2;
     Audio.sfx('smoke');
-    world.hearNoise(p.x, p.y, 120, 'smoke');
+    world.hearNoise(p.x, p.y, 120, 'smoke', true);
   }
 
   function usePistol(world, aim) {
@@ -427,7 +670,7 @@
     world.stats.shots++;
     Audio.sfx('silenced');
     E.shake(2.5, 0.12);
-    world.hearNoise(p.x, p.y, 300, 'shot');
+    world.hearNoise(p.x, p.y, 300, 'shot', true);
   }
 
   /* ------------------------------------------------------------- game loop */
@@ -436,7 +679,8 @@
     var dt = (now - Game.last) / 1000;
     Game.last = now;
     if (dt > 0.25) dt = 0.25;
-    Game.acc += dt;
+    var scale = Game.world && Game.world.slowmoT > 0 ? 0.32 : 1;
+    Game.acc += dt * scale;
     var steps = 0;
     while (Game.acc >= STEP && steps < MAX_STEPS) {
       update(STEP);
@@ -672,8 +916,15 @@
 
     if (p.alive) {
       Ent.updatePlayer(world, dt);
+      if (p.crouch && !p.moving && !world.kill && !world.hard) world.watchT += dt;
+      else world.watchT = 0;
+      world.watching = world.watchT > 0.9;
 
       if (Input.actionPressed()) interact(world);
+
+      var tap = Input.consumeTap();
+      if (tap) handleWorldClick(world, tap.x, tap.y);
+      if (world.kill) updateStrike(world, dt);
       if (Input.throwPressed()) useCoin(world, aim);
       if (Input.smokePressed()) useSmoke(world);
       if (Input.pistolPressed()) usePistol(world, aim);
@@ -696,6 +947,15 @@
 
     if (world.alarm) world.alarmT += dt;
     world.introT += dt;
+    if (world.slowmoT > 0) world.slowmoT -= dt;
+    if (world.pendingPopup) {
+      world.pendingPopup.t -= dt;
+      if (world.pendingPopup.t <= 0) {
+        Ent.spawnPopup(world, world.pendingPopup.text, world.pendingPopup.x, world.pendingPopup.y, world.pendingPopup.color);
+        world.pendingPopup = null;
+      }
+    }
+    updateHouseSearch(world, dt);
 
     var lookX = p.x + Math.cos(p.aimAngle) * 34;
     var lookY = p.y + Math.sin(p.aimAngle) * 34;
@@ -728,6 +988,7 @@
       alarms: world.stats.alarms,
       bodiesFound: world.stats.bodiesFound,
       shots: world.stats.shots,
+      noise: world.stats.noises,
       level: this.levelIndex,
       hard: this.hard,
       best: null,
@@ -748,9 +1009,9 @@
 
   function rankOf(world) {
     var s = world.stats;
-    var restrained = s.kills <= 1 && s.bodiesFound === 0;
-    if (restrained && s.detections === 0 && s.alarms === 0) return 'ghost';
-    if (restrained && s.alarms === 0 && s.detections <= 2) return 'silent';
+    var targetOnly = s.kills <= 1;
+    if (targetOnly && s.bodiesFound === 0 && s.noises === 0 && s.alarms === 0) return 'ghost';
+    if (targetOnly && s.bodiesFound === 0 && s.alarms === 0 && s.noises <= 2) return 'silent';
     return 'messy';
   }
 
@@ -840,6 +1101,24 @@
       ctx.globalCompositeOperation = 'source-over';
     }
 
+    // Room by room, the house brings its lights up after the target falls.
+    if (world.houseSearch) {
+      for (var hr = 0; hr < world.houseSearch.rooms.length; hr++) {
+        var room = world.houseSearch.rooms[hr];
+        if (room.lit < 0.02) continue;
+        var rcx = (room.x + room.w / 2) * level.TS;
+        var rcy = (room.y + room.h / 2) * level.TS;
+        var rr = Math.max(room.w, room.h) * level.TS * 0.62;
+        var rg = ctx.createRadialGradient(rcx, rcy, 0, rcx, rcy, rr);
+        rg.addColorStop(0, 'rgba(255,236,200,' + (0.10 * room.lit) + ')');
+        rg.addColorStop(1, 'rgba(255,236,200,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(rcx, rcy, rr, 0, C.TAU);
+        ctx.fill();
+      }
+    }
+
     // Cold light from above, the counterweight to every warm lamp.
     if (!world.moonGrad) {
       world.moonGrad = ctx.createLinearGradient(0, 0, 0, level.bounds.h);
@@ -855,9 +1134,9 @@
       if (g.dead || g.isTarget) continue;
       if (!inView(g.x, g.y, view, 420)) continue;
       var boost = E.highContrast ? 1.6 : 1;
-      var col = g.state === 'alert' ? 'rgba(158,37,48,' + (0.11 * boost) + ')' :
-        (g.state === 'investigate' || g.awareness > 0.28) ? 'rgba(224,180,96,' + (0.075 * boost) + ')' :
-          'rgba(214,178,106,' + (0.035 * boost) + ')';
+      var col = (g.state === 'alert' || g.state === 'spotted') ? 'rgba(198,42,52,' + (0.17 * boost) + ')' :
+        (g.state === 'investigate' || g.awareness > 0.28) ? 'rgba(188,58,62,' + (0.115 * boost) + ')' :
+          'rgba(168,56,62,' + (0.065 * boost) + ')';
       Ent.drawCone(ctx, level, g, col);
     }
 
@@ -869,11 +1148,14 @@
         Ent.drawGuard(ctx, world.guards[g2], world.time, !world.hard);
       }
     }
+    drawKillAffordances(ctx, world);
     Ent.drawPlayer(ctx, world.player, world.time);
     Ent.drawBullets(ctx, world);
     Ent.drawParticles(ctx, world);
     Ent.drawPopups(ctx, world);
 
+    if (world.watching) drawWatch(ctx, world);
+    if (world.kill) drawKillArc(ctx, world);
     if (!Input.isTouch) drawReticle(ctx, world);
     if (!world.hard && world.target && !world.target.dead) drawObjectivePip(ctx, world, world.target);
     if (!world.hard && world.exitActive) drawObjectivePip(ctx, world, { x: level.exit.x, y: level.exit.y, isExit: true });
@@ -895,9 +1177,162 @@
       y >= view.y - margin && y <= view.y + view.h + margin;
   }
 
+  function drawKillAffordances(ctx, world) {
+    var p = world.player;
+    var pulse = 0.55 + 0.22 * Math.sin(world.time * 4.5);
+    for (var i = 0; i < world.guards.length; i++) {
+      var g = world.guards[i];
+      if (g.dead) continue;
+      if (C.dist(g.x, g.y, p.x, p.y) > KILL_REACH + (g.radius - 10)) continue;
+      var plan = canStrike(world, g);
+      var hot = world.killHint === g;
+      ctx.save();
+      if (plan.ok) {
+        ctx.strokeStyle = 'rgba(214,178,106,' + (hot ? 0.95 : pulse) + ')';
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = 'rgba(183,173,154,0.28)';
+        ctx.setLineDash([3, 3]);
+      }
+      ctx.lineWidth = hot ? 2 : 1.4;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, g.elite ? 19 : 16, 0, C.TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (plan.ok) {
+        ctx.fillStyle = 'rgba(214,178,106,' + (hot ? 1 : 0.75) + ')';
+        ctx.beginPath();
+        ctx.moveTo(g.x, g.y - 25);
+        ctx.lineTo(g.x + 3, g.y - 22);
+        ctx.lineTo(g.x, g.y - 19);
+        ctx.lineTo(g.x - 3, g.y - 22);
+        ctx.closePath();
+        ctx.fill();
+        if (hot) {
+          var label = VK.Input.isTouch ? 'TAP' : 'CLICK';
+          ctx.font = Theme.font('mono', 8.5, 500);
+          var tw = ctx.measureText(label).width;
+          ctx.fillStyle = 'rgba(11,12,16,0.82)';
+          ctx.fillRect(g.x - tw / 2 - 4, g.y - 41, tw + 8, 13);
+          ctx.fillStyle = '#D6B26A';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, g.x, g.y - 30);
+        }
+      } else {
+        ctx.strokeStyle = 'rgba(183,173,154,0.35)';
+        ctx.beginPath();
+        ctx.moveTo(g.x - 4, g.y - 30); ctx.lineTo(g.x + 4, g.y - 22);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    var traps = world.level.traps || [];
+    for (var t = 0; t < traps.length; t++) {
+      var tr = traps[t];
+      if (tr.used) continue;
+      var armed = world.trapArmed === tr;
+      ctx.save();
+      ctx.strokeStyle = armed ? 'rgba(214,178,106,0.9)' : 'rgba(214,178,106,0.25)';
+      ctx.lineWidth = armed ? 1.8 : 1;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, 10, 0, C.TAU);
+      ctx.stroke();
+      if (armed) {
+        var vg = null, vd = tr.r;
+        for (var j = 0; j < world.guards.length; j++) {
+          var gg = world.guards[j];
+          if (gg.dead) continue;
+          var dd = C.dist(gg.x, gg.y, tr.x, tr.y);
+          if (dd < vd) { vd = dd; vg = gg; }
+        }
+        if (vg) {
+          ctx.strokeStyle = 'rgba(214,178,106,0.35)';
+          ctx.setLineDash([2, 4]);
+          ctx.beginPath(); ctx.moveTo(tr.x, tr.y + 10); ctx.lineTo(vg.x, vg.y - 16); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = Theme.font('mono', 8.5, 500);
+          ctx.fillStyle = '#D6B26A';
+          ctx.textAlign = 'center';
+          ctx.fillText(VK.Input.isTouch ? 'TAP' : 'CLICK', tr.x, tr.y - 15);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawWatch(ctx, world) {
+    var p = world.player, nearest = null, bestD = 520;
+    for (var i = 0; i < world.guards.length; i++) {
+      var g = world.guards[i];
+      if (g.dead) continue;
+      var d = C.dist(g.x, g.y, p.x, p.y);
+      if (d < bestD) { bestD = d; nearest = g; }
+    }
+    if (!nearest) return;
+    var wp = nearest.wps[nearest.wpi] || (nearest.investigate || nearest.lastSeen);
+    if (!wp) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(214,178,106,0.22)';
+    ctx.setLineDash([4, 6]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(nearest.x, nearest.y);
+    ctx.lineTo(wp.x, wp.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(214,178,106,0.5)';
+    ctx.beginPath();
+    ctx.moveTo(wp.x, wp.y - 5);
+    ctx.lineTo(wp.x + 5, wp.y);
+    ctx.lineTo(wp.x, wp.y + 5);
+    ctx.lineTo(wp.x - 5, wp.y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawKillArc(ctx, world) {
+    var k = world.kill;
+    var pct = C.clamp01(k.t / k.dur);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(11,12,16,0.7)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(k.g.x, k.g.y, 18, -Math.PI / 2, -Math.PI / 2 + C.TAU);
+    ctx.stroke();
+    ctx.strokeStyle = '#D6B26A';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(k.g.x, k.g.y, 18, -Math.PI / 2, -Math.PI / 2 + C.TAU * pct);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawReticle(ctx, world) {
     var a = world.aim;
+    var hover = guardAt(world, a.x, a.y, 18);
     ctx.save();
+    if (hover) {
+      var hp = canStrike(world, hover);
+      ctx.strokeStyle = hp.ok ? 'rgba(214,178,106,0.95)' : 'rgba(183,173,154,0.4)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, 8, 0, C.TAU);
+      ctx.stroke();
+      if (hp.ok) {
+        ctx.beginPath();
+        ctx.moveTo(a.x - 4, a.y - 4); ctx.lineTo(a.x + 4, a.y + 4);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(a.x - 4, a.y - 4); ctx.lineTo(a.x + 4, a.y + 4);
+        ctx.moveTo(a.x + 4, a.y - 4); ctx.lineTo(a.x - 4, a.y + 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     ctx.strokeStyle = 'rgba(237,230,214,0.4)';
     ctx.lineWidth = 1;
     ctx.beginPath();

@@ -61,11 +61,18 @@ Four things decide whether a guard registers you:
 - **Movement.** Walking is 18% more visible than standing still; running is louder still.
 - **Distance and the edge of the cone.** The far end of a cone is much weaker than the near end.
 
-Exposure is not binary. A guard's suspicion fills from 0 to 1 while he can see you: he mutters
-and walks over at 0.3, and calls it in at 1.0. Out of sight, it drains at 0.5 per second after a
-1.15-second memory. A full cone at 120 px fills to suspicion in about 1.1 s and to an alert in about 2.1 s
-(measured in the headless run); the far edge of the cone takes four or five. That is the
-window you have to break the line.
+Exposure is not binary. A guard's suspicion fills from 0 to 1 while he can see you: a ring over
+him fills, he mutters and walks over at 0.3, and at 1.0 he stops and points — a hard red `!`.
+That is not the alarm yet: the player has 0.9 seconds to break the line. Break it and he drops
+to a search at 0.7 awareness; stay in his cone and he shouts. Out of sight, suspicion drains at
+0.5 per second after a 1.15-second memory, and the ring visibly empties. A full cone at 120 px
+fills to suspicion in about 1.1 s and to the `!` in about 2.1 s (measured in the headless run);
+the far edge of the cone takes four or five. The cones are tinted red at all times so the
+threat reads at a glance; they deepen when a guard is suspicious and again when he is hunting.
+
+The four states a guard communicates: patrol (no mark), suspicious (a gold `?` and a filling
+ring), searching (the `?` and a moving search), hunting (the red `!`, an alarm-red cone and a
+radio call).
 
 ### Noise
 
@@ -75,23 +82,32 @@ dragged across marble is louder than a body carried.
 
 ### Alarm
 
-At full suspicion a guard shouts and reaches for his radio. 1.3 seconds later the house is
-alert: every guard converges on your last known position, two or three responders enter from
+At the end of the spotted beat the guard shouts and reaches for his radio. 1.3 seconds later
+the house is alert: every guard converges on your last known position, two or three responders enter from
 the service doors, the score drops a semitone, the screen goes red at the edges, and the target
 runs. The alarm never turns itself off. It can be prevented by killing the man before he
 finishes the call — or by never being seen.
 
 ### The knife and the other tools
 
-- **Takedown** — from behind, within a step, silent. Non-target kills count against the rank.
+- **The click** — left click a guard within a step (46 px) who has not seen you. The strike is a
+  lunge of about a fifth of a second; you are rooted for it and can be caught mid-move. From
+  behind it is a garrote and silent; from the front quarter it is the blade and carries 150 px
+  of noise. The gold ring and `CLICK` mark mean the kill is available; a dashed ash ring means
+  it is not, and the click says why.
+- **Heavy escorts** — the men on the target's door take a 0.45 s strike and make 210 px of
+  noise. The target himself will not fall while a living escort is within 240 px: the click
+  answers "Kill his escort first". Isolate him, or use the room.
+- **The room** — one chandelier or lamp per job can be dropped on a guard beneath it (two in
+  Curtain Call). Costs 520 px of noise, kills through a braced escort, and is one use.
 - **Coin** — three per job. A shard of glass thrown to a point; 340 px of noise where it lands.
 - **Smoke** — two per job. A 108 px cloud for eight seconds that guards cannot see through.
 - **Pistol** — two rounds. It kills at range, and it tells the whole floor where you are.
 
 ### Ranks
 
-- **Ghost** — one body, no alarm, nothing found, no one saw you.
-- **Silent** — one body, nothing found, no alarm, at most two sightings.
+- **Ghost** — the target only, nothing found, no noise at all, no alarm.
+- **Silent** — the target only, nothing found, no alarm, at most two noises.
 - **Messy** — the job is done.
 
 Hard mode is unlocked when all seven are closed. It removes the detection meter, the guard

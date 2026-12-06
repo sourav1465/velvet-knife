@@ -60,6 +60,7 @@
       cooldowns: { coin: 0, smoke: 0, pistol: 0 },
       stepT: 0, bob: 0, sway: 0,
       drag: null, deadT: 0,
+      blade: false, bladeT: 0,
       aimAngle: -Math.PI / 2
     };
   }
@@ -69,6 +70,13 @@
     var level = world.level;
     var input = VK.Input;
     if (!p.alive) { p.deadT += dt; return; }
+
+    if (p.locked) {
+      p.vx = p.vy = 0;
+      p.moving = false;
+      p.crouch = input.crouch() || p.inVent;
+      return;
+    }
 
     var axis = input.axis();
     p.crouch = input.crouch() || p.inVent;
@@ -124,6 +132,7 @@
 
     p.light = p.hidden ? 0.02 : S.lightAt(level, p.x, p.y);
     var exposure = p.light;
+    if (p.drag) exposure = Math.min(1, exposure + 0.16);
     if (p.crouch) exposure *= 0.55;
     if (p.moving) exposure *= 1.18;
     if (p.inVent) exposure *= 0.5;
@@ -138,6 +147,7 @@
     }
 
     if (p.hurtT > 0) p.hurtT -= dt;
+    if (p.bladeT > 0) p.bladeT -= dt;
     for (var k in p.cooldowns) if (p.cooldowns[k] > 0) p.cooldowns[k] -= dt;
 
     var aim = world.aim;
@@ -152,102 +162,228 @@
     }
   }
 
+  /* One articulated person, seen from directly above. The head is pushed
+     forward, the shoulders sit across the body, the arms swing opposite the
+     legs, and a short gaze line leaves the face — so facing reads without the
+     cone. Colours come in as a role, not per-entity noise. */
+  function drawPerson(ctx, x, y, angle, o) {
+    var phase = o.phase || 0;
+    var swing = o.moving ? Math.sin(phase) * (o.running ? 3.4 : 2.2) : 0;
+    var crouch = o.crouch ? 0.85 : 1;
+    var r = 11 * crouch;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // Legs first, under the coat.
+    ctx.fillStyle = '#14161C';
+    ctx.beginPath();
+    ctx.ellipse(-3 + swing, -3.6, 4.6, 3.1, 0, 0, C.TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-3 - swing, 3.6, 4.6, 3.1, 0, 0, C.TAU);
+    ctx.fill();
+
+    // Coat tails, trailing behind the direction of travel.
+    ctx.fillStyle = o.coatDark;
+    ctx.beginPath();
+    ctx.ellipse(-5, 0, 8.2, 7.4 * crouch, 0, 0, C.TAU);
+    ctx.fill();
+
+    // Torso.
+    ctx.fillStyle = o.coat;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.86, r * 0.72, 0, 0, C.TAU);
+    ctx.fill();
+
+    // The front edge of the shoulders catches the light: a bright arc on the
+    // side the person is facing.
+    ctx.strokeStyle = o.rim;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.86, r * 0.72, 0, -1.1, 1.1);
+    ctx.stroke();
+
+    // Arms, swinging opposite the legs. In a struggle they come up around
+    // the throat; in a grab they reach forward.
+    ctx.fillStyle = o.coatDark;
+    if (o.struggle) {
+      ctx.beginPath(); ctx.ellipse(5, -5.4, 3.2, 2.6, -0.7, 0, C.TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(5, 5.4, 3.2, 2.6, 0.7, 0, C.TAU); ctx.fill();
+    } else if (o.grab) {
+      ctx.beginPath(); ctx.ellipse(6 - swing * 0.3, -5.2, 3.4, 2.6, 0, 0, C.TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(6 + swing * 0.3, 5.2, 3.4, 2.6, 0, 0, C.TAU); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.ellipse(1 - swing * 0.7, -7.6, 3.4, 2.6, 0, 0, C.TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(1 + swing * 0.7, 7.6, 3.4, 2.6, 0, 0, C.TAU); ctx.fill();
+    }
+    ctx.fillStyle = o.skin;
+    if (o.struggle) {
+      ctx.beginPath(); ctx.arc(7.4, -4.2, 1.7, 0, C.TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(7.4, 4.2, 1.7, 0, C.TAU); ctx.fill();
+    } else if (o.grab) {
+      ctx.beginPath(); ctx.arc(8.4, -4.6, 1.7, 0, C.TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(8.4, 4.6, 1.7, 0, C.TAU); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(3.4 - swing * 0.7, -8.1, 1.7, 0, C.TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(3.4 + swing * 0.7, 8.1, 1.7, 0, C.TAU); ctx.fill();
+    }
+
+    // Head, pushed toward the facing direction.
+    var hx = crouch < 1 ? 5 : 4.2;
+    ctx.fillStyle = o.skin;
+    ctx.beginPath();
+    ctx.arc(hx, 0, 4.1, 0, C.TAU);
+    ctx.fill();
+    // Face wedge: the brightest mark on the figure.
+    ctx.fillStyle = o.face;
+    ctx.beginPath();
+    ctx.moveTo(hx + 5.2, 0);
+    ctx.lineTo(hx + 1.6, -2.6);
+    ctx.lineTo(hx + 1.6, 2.6);
+    ctx.closePath();
+    ctx.fill();
+
+    if (o.hat === 'fedora') {
+      ctx.fillStyle = '#101218';
+      ctx.beginPath();
+      ctx.ellipse(hx - 0.6, 0, 4.9, 4.4, 0, 0, C.TAU);
+      ctx.fill();
+      ctx.fillStyle = '#1C1F27';
+      ctx.beginPath();
+      ctx.arc(hx - 1.2, 0, 3.1, 0, C.TAU);
+      ctx.fill();
+      ctx.strokeStyle = o.band;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(hx - 1.2, 0, 3.1, -2.4, -0.8);
+      ctx.stroke();
+    } else if (o.hat === 'cap') {
+      ctx.fillStyle = '#12151B';
+      ctx.beginPath();
+      ctx.arc(hx - 0.8, 0, 4.2, 0, C.TAU);
+      ctx.fill();
+      // Peak of the cap, over the face.
+      ctx.fillStyle = '#0B0D12';
+      ctx.beginPath();
+      ctx.ellipse(hx + 2.4, 0, 2.6, 4.0, 0, 0, C.TAU);
+      ctx.fill();
+      ctx.strokeStyle = o.band;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(hx - 0.8, 0, 3.4, 2.2, 4.0);
+      ctx.stroke();
+    } else {
+      // Bare head: hair, not a cap.
+      ctx.fillStyle = o.hair || '#241A14';
+      ctx.beginPath();
+      ctx.arc(hx - 1.3, 0, 3.9, 0, C.TAU);
+      ctx.fill();
+    }
+
+    // A gaze tick on the floor plane, one pixel, so direction is unambiguous.
+    ctx.strokeStyle = o.gaze;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(hx + 5.6, 0);
+    ctx.lineTo(hx + 10.5, 0);
+    ctx.stroke();
+
+    if (o.scarf) {
+      ctx.fillStyle = 'rgba(237,230,214,0.9)';
+      ctx.beginPath();
+      ctx.moveTo(-2, -2.2);
+      ctx.quadraticCurveTo(-8, -1.2 + swing * 0.8, -12, -3.4 + swing);
+      ctx.lineTo(-11.4, 0.2 + swing);
+      ctx.quadraticCurveTo(-7, 0.8, -2, 1.4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (o.pocket) {
+      ctx.fillStyle = o.pocket;
+      ctx.fillRect(1.4, -4.4, 2.6, 2.2);
+    }
+    if (o.armband) {
+      ctx.fillStyle = '#43151D';
+      ctx.fillRect(-0.6, 5.6, 4.2, 2.2);
+    }
+    if (o.lantern) {
+      var lx = 2.6, ly = -8.2;
+      ctx.fillStyle = 'rgba(255,205,140,0.95)';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2.1, 0, C.TAU);
+      ctx.fill();
+    }
+    if (o.baton) {
+      ctx.strokeStyle = 'rgba(20,22,28,0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(2, 8);
+      ctx.lineTo(7, 10.5);
+      ctx.stroke();
+    }
+    if (o.glint) {
+      ctx.strokeStyle = 'rgba(247,240,225,' + (0.55 + Math.sin(o.glint * 40) * 0.35) + ')';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(8, -8.6);
+      ctx.lineTo(15, -11.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawPlayer(ctx, p, t) {
     if (!p.alive && p.deadT > 2.2) return;
-    var bob = p.moving ? Math.sin(p.bob) : 0;
-    var crouch = p.crouch ? 0.8 : 1;
-    var r = 12 * crouch;
+    var r = p.crouch ? 10 : 11;
 
     // A close, warm rim keeps the player readable on a black floor without
     // lighting him up like a lamp.
     var rim = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 40);
-    rim.addColorStop(0, 'rgba(237,230,214,0.16)');
-    rim.addColorStop(1, 'rgba(214,178,106,0)');
+    rim.addColorStop(0, 'rgba(237,230,214,0.14)');
+    rim.addColorStop(1, 'rgba(237,230,214,0)');
     ctx.fillStyle = rim;
     ctx.beginPath();
     ctx.arc(p.x, p.y, 40, 0, C.TAU);
     ctx.fill();
 
     ctx.save();
-    ctx.globalAlpha = p.hidden ? 0.55 : 1;
-
+    ctx.globalAlpha = p.hidden ? 0.5 : 1;
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath();
-    ctx.ellipse(p.x + 2, p.y + r * 0.8, r * 1.2, r * 0.5, 0, 0, C.TAU);
+    ctx.ellipse(p.x + 2, p.y + 8, r * 1.25, 5, 0, 0, C.TAU);
     ctx.fill();
 
     if (!p.alive) {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
-      ctx.fillStyle = '#1A1C22';
+      ctx.fillStyle = '#171A21';
       ctx.beginPath();
-      ctx.ellipse(0, 0, r * 1.6, r * 0.6, 0, 0, C.TAU);
+      ctx.ellipse(0, 0, r * 1.7, 5.5, 0, 0, C.TAU);
       ctx.fill();
-      ctx.fillStyle = '#2A2119';
+      ctx.fillStyle = '#A8977C';
       ctx.beginPath();
-      ctx.arc(-r * 1.3, 0, r * 0.4, 0, C.TAU);
+      ctx.arc(-r * 1.4, 0, 3.2, 0, C.TAU);
       ctx.fill();
       ctx.restore();
       return;
     }
 
-    ctx.translate(p.x, p.y + bob * 0.6);
-
-    // Coat tails.
-    ctx.fillStyle = '#1D2027';
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.26, r * 0.95, r * 0.8, p.angle + Math.PI / 2, 0, C.TAU);
-    ctx.fill();
-
-    // Shoulders, with a lighter top edge so the silhouette reads.
-    ctx.fillStyle = '#313745';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 0.98, r * 0.74, p.angle, 0, C.TAU);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(237,230,214,0.45)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 0.98, r * 0.74, p.angle, p.angle - 2.5, p.angle + 0.4);
-    ctx.stroke();
-
-    // Ivory scarf at the throat: the one bright mark.
-    ctx.save();
-    ctx.rotate(p.angle + Math.PI / 2);
-    ctx.fillStyle = 'rgba(247,240,225,0.92)';
-    ctx.fillRect(-2, -r * 0.14, 4, r * 0.46);
-    ctx.restore();
-
-    // Fedora.
-    ctx.fillStyle = '#15171D';
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.02, r * 0.62, r * 0.48, p.angle, 0, C.TAU);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(214,178,106,0.6)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(0, -r * 0.02, r * 0.52, p.angle + 2.3, p.angle + 3.9);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(237,230,214,0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.02, r * 0.62, r * 0.48, p.angle, 0, C.TAU);
-    ctx.stroke();
-
-    if (p.blade) {
-      ctx.strokeStyle = 'rgba(237,230,214,0.9)';
-      ctx.lineWidth = 1.2;
-      var a = p.angle;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9);
-      ctx.lineTo(Math.cos(a) * r * 1.95, Math.sin(a) * r * 1.95);
-      ctx.stroke();
-    }
+    drawPerson(ctx, p.x, p.y + (p.moving ? Math.sin(p.bob) * 0.5 : 0), p.angle, {
+      coat: '#232833', coatDark: '#171A21', skin: '#B9A88C', face: '#E4D7BE',
+      hat: 'fedora', band: 'rgba(214,178,106,0.65)', rim: 'rgba(237,230,214,0.55)',
+      gaze: 'rgba(237,230,214,0.22)', scarf: true,
+      phase: p.bob, moving: p.moving, running: p.running, crouch: p.crouch,
+      grab: p.locked, glint: p.bladeT > 0 ? p.bladeT : 0
+    });
 
     if (p.hurtT > 0) {
-      ctx.globalAlpha = Math.min(0.5, p.hurtT);
+      ctx.globalAlpha = Math.min(0.45, p.hurtT);
       ctx.fillStyle = '#9E2530';
       ctx.beginPath();
-      ctx.arc(0, 0, r * 1.3, 0, C.TAU);
+      ctx.arc(p.x, p.y, r * 1.3, 0, C.TAU);
       ctx.fill();
     }
     ctx.restore();
@@ -296,7 +432,7 @@
       path: null, pathI: 0,
       radioT: 0, radioDone: false, fireT: 0, muzzle: 0,
       hitFlash: 0, anim: Math.random() * 10,
-      dead: false, isTarget: def.type === 'target',
+      dead: false, isTarget: def.type === 'target', elite: !!def.elite,
       fleeing: false, alertGlow: 0
     };
     if (def.facing != null) {
@@ -329,83 +465,73 @@
   }
 
   function drawGuard(ctx, g, t, showMarks) {
+    if (g.dead) return;
     var r = g.radius;
-    ctx.save();
-    if (g.dead) { ctx.restore(); return; }
+    var moving = g.state === 'patrol' || g.state === 'alert' || g.state === 'search' ||
+      g.state === 'return' || g.state === 'investigate';
 
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.beginPath();
-    ctx.ellipse(g.x, g.y + r * 0.7, r * 1.1, r * 0.5, 0, 0, C.TAU);
+    ctx.ellipse(g.x + 2, g.y + 8, r * 1.2, 5, 0, 0, C.TAU);
     ctx.fill();
 
     // Lantern pool at the guard's left hand.
-    var lx = g.x + Math.cos(g.angle + 1.2) * 9;
-    var ly = g.y + Math.sin(g.angle + 1.2) * 9;
-    var lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, 32);
-    lg.addColorStop(0, 'rgba(255,196,120,0.22)');
+    var lx = g.x + Math.cos(g.angle + 1.35) * 10;
+    var ly = g.y + Math.sin(g.angle + 1.35) * 10;
+    var lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, 34);
+    lg.addColorStop(0, 'rgba(255,196,120,0.24)');
     lg.addColorStop(1, 'rgba(255,196,120,0)');
     ctx.fillStyle = lg;
     ctx.beginPath();
-    ctx.arc(lx, ly, 32, 0, C.TAU);
+    ctx.arc(lx, ly, 34, 0, C.TAU);
     ctx.fill();
 
-    ctx.translate(g.x, g.y);
-    var bob = g.state !== 'static' && (g.state === 'patrol' || g.state === 'alert') ? Math.sin(t * 9 + g.anim) * 0.5 : 0;
-    ctx.translate(0, bob);
-
-    // Coat — guards in slate, the target in ivory.
-    ctx.fillStyle = g.isTarget ? '#3A3428' : (g.type === 'responder' ? '#232A34' : '#1E2229');
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.25, r * 0.9, r * 0.74, g.angle + Math.PI / 2, 0, C.TAU);
-    ctx.fill();
-    ctx.fillStyle = g.isTarget ? '#4A4232' : '#2C313C';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 0.78, r * 0.6, g.angle, 0, C.TAU);
-    ctx.fill();
-    ctx.save();
-    ctx.rotate(g.angle + Math.PI / 2);
-    ctx.fillStyle = 'rgba(183,173,154,0.5)';
-    ctx.fillRect(-1.4, -r * 0.1, 2.8, r * 0.36);
-    ctx.restore();
-
-    // Face: a pale wedge turned the way the guard looks.
-    ctx.fillStyle = g.isTarget ? '#C9B79A' : '#A8977C';
-    ctx.beginPath();
-    ctx.arc(Math.cos(g.angle) * r * 0.28, Math.sin(g.angle) * r * 0.28, r * 0.3, 0, C.TAU);
-    ctx.fill();
-
-    // Cap.
-    ctx.fillStyle = g.isTarget ? '#2A2419' : '#12151B';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 0.62, r * 0.5, g.angle, 0, C.TAU);
-    ctx.fill();
-    ctx.strokeStyle = g.isTarget ? 'rgba(214,178,106,0.65)' : 'rgba(160,178,198,0.5)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.52, g.angle + 2.2, g.angle + 4.0);
-    ctx.stroke();
-
-    // Lantern.
-    ctx.fillStyle = 'rgba(255,205,140,0.85)';
-    ctx.beginPath();
-    ctx.arc(lx - g.x, ly - g.y, 2.2, 0, C.TAU);
-    ctx.fill();
+    var phase = t * 9 + g.anim;
+    if (g.isTarget) {
+      drawPerson(ctx, g.x, g.y, g.angle, {
+        coat: '#4A4232', coatDark: '#332C21', skin: '#C9B79A', face: '#EFE3C9',
+        hat: null, hair: '#2A2119', pocket: '#5C1E29',
+        rim: 'rgba(214,178,106,0.65)', gaze: 'rgba(237,230,214,0.28)',
+        phase: phase, moving: moving && g.speed !== 0, running: false, crouch: false
+      });
+    } else {
+      drawPerson(ctx, g.x, g.y, g.angle, {
+        coat: g.type === 'responder' ? '#2A303C' : '#2A2F39',
+        coatDark: '#1A1E26', skin: '#A8977C', face: '#D8C9AE',
+        hat: 'cap', band: g.type === 'responder' ? 'rgba(158,37,48,0.8)' : 'rgba(127,147,168,0.5)',
+        rim: 'rgba(160,178,198,0.5)', gaze: 'rgba(183,173,154,0.20)',
+        lantern: true, baton: true, armband: g.type === 'responder', struggle: g.held,
+        phase: phase, moving: moving, running: false, crouch: false
+      });
+    }
 
     if (g.hitFlash > 0) {
-      ctx.globalAlpha = Math.min(0.6, g.hitFlash);
+      ctx.globalAlpha = Math.min(0.55, g.hitFlash);
       ctx.fillStyle = '#9E2530';
       ctx.beginPath();
-      ctx.arc(0, 0, r * 1.2, 0, C.TAU);
+      ctx.arc(g.x, g.y, r * 1.25, 0, C.TAU);
       ctx.fill();
     }
     ctx.restore();
 
+    // Awareness, drawn as a ring that visibly fills and drains.
+    if (g.awareness > 0.02 && g.state !== 'alert') {
+      ctx.save();
+      ctx.strokeStyle = g.state === 'spotted' ? 'rgba(198,42,52,0.85)' : 'rgba(214,178,106,0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, r + 7, -Math.PI / 2, -Math.PI / 2 + C.TAU * C.clamp01(g.awareness));
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (!showMarks) return;
-    // State mark: ? for suspicion, ! for alarm, a small dot for fleeing.
-    if (g.state === 'investigate' || (g.awareness > 0.28 && g.state !== 'alert')) {
-      drawMark(ctx, g, '?', '#D6B26A');
-    } else if (g.state === 'alert') {
+    // State mark: ? for suspicion, ! for spotted/alarm, a small dot for fleeing.
+    if (g.state === 'spotted' || g.state === 'alert') {
       drawMark(ctx, g, '!', '#9E2530');
+    } else if (g.state === 'investigate' || (g.awareness > 0.28 && g.state !== 'alert')) {
+      drawMark(ctx, g, '?', '#D6B26A');
     } else if (g.isTarget && g.fleeing) {
       drawMark(ctx, g, '\u2022', '#9E2530');
     }
@@ -573,7 +699,7 @@
         world.coins.splice(i, 1);
         VK.Audio.sfx('glass');
         spawnParticles(world, c.x, c.y, 8, { color: '#E8E0CF', speed: 70, size: 1.6, life: 0.35 });
-        world.hearNoise(c.x, c.y, 340, 'glass');
+        world.hearNoise(c.x, c.y, 340, 'glass', true);
       }
     }
   }

@@ -495,7 +495,7 @@
     if (meta.hint) {
       Theme.text(ctx, meta.hint, m, y + 74, { size: 13, color: C.rgba(c.gold, 0.85), italic: true });
     }
-    Theme.label(ctx, 'Ghost needs one body, no alarm, no sightings', m, y + 104, { color: c.ash, size: 9.5, spacing: 1.6 });
+    Theme.label(ctx, 'Ghost: the target alone · no body found · no noise', m, y + 104, { color: c.ash, size: 9.5, spacing: 1.6 });
 
     if (!narrow) {
       var mx = W * 0.62, mw = W - m - mx;
@@ -503,7 +503,8 @@
       Theme.label(ctx, 'The plan', mx + 20, m + 58, { color: c.ash });
       Levels.drawMinimap(ctx, level, mx + 20, m + 76, mw - 40, Math.min(230, H * 0.36), {
         player: { x: level.playerStart.x, y: level.playerStart.y },
-        target: { x: level.targetStart.x, y: level.targetStart.y }
+        target: { x: level.targetStart.x, y: level.targetStart.y },
+        exit: { x: level.exit.x, y: level.exit.y }
       });
       Theme.rule(ctx, mx + 20, m + 330, mw - 40, { color: c.wire });
       Theme.label(ctx, 'Carrying', mx + 20, m + 356, { color: c.ash, size: 10 });
@@ -610,6 +611,7 @@
       ['Alarms', String(result.alarms)],
       ['Bodies found', String(result.bodiesFound)],
       ['Kills', String(result.kills)],
+      ['Noise', String(result.noise || 0)],
       ['Rounds fired', String(result.shots)]
     ];
     var sx = W > 900 ? W * 0.62 : m;
@@ -749,7 +751,7 @@
     Theme.rule(ctx, m, m + 86, Math.min(640, W - m * 2), { color: c.wire });
 
     var y = m + 112;
-    Theme.text(ctx, 'Reach the target. Kill them without being seen, and leave the way you came.', m, y, {
+    Theme.text(ctx, 'Reach the target, kill them without being seen, and leave the way you came.', m, y, {
       size: 14, color: c.parchment
     });
     y += 30;
@@ -758,8 +760,11 @@
       ['W A S D', 'Move'],
       ['Mouse', 'Aim'],
       ['Shift', 'Run — loud'],
+      ['Click', 'Kill a guard in reach and unaware'],
       ['C or Ctrl', 'Crouch — silent, harder to see'],
-      ['E', 'Take down · doors · pick up · drag'],
+      ['E', 'Doors · keys · bodies · leave'],
+      ['Crouch, still', 'Watch — their next post is marked'],
+      ['Click a lamp', 'Drop it on a guard beneath'],
       ['Q', 'Throw a coin'],
       ['X', 'Drop smoke'],
       ['Z', 'Fire the pistol — two rounds, loud'],
@@ -775,8 +780,8 @@
     y += 14;
     Theme.label(ctx, 'Ranks', m, y, { color: c.ash, size: 10 });
     var ranks = [
-      ['Ghost', 'No one saw you, nothing was found, one body.'],
-      ['Silent', 'No alarm, nothing found, at most two sightings.'],
+      ['Ghost', 'Target only, no body found, no noise.'],
+      ['Silent', 'Target only, no body found, at most two sounds.'],
       ['Messy', 'You finished the job. The house knows.']
     ];
     for (var r = 0; r < ranks.length; r++) {
@@ -853,7 +858,7 @@
 
     if (world.prompt) {
       var label = world.prompt.text;
-      if (VK.Input.isTouch) label = label.replace(/^E — /, '');
+      if (VK.Input.isTouch) label = label.replace(/^Click — /, 'Tap — ').replace(/^E — /, '');
       var tw = E.measure(label, 12, { font: Theme.family.ui, weight: 500 }) + 54;
       var px = (W - tw) / 2;
       var py = H - (VK.Input.isTouch ? 190 : 72);
@@ -864,11 +869,18 @@
       ctx.strokeRect(px + 0.5, py + 0.5, tw - 1, 33);
       if (!VK.Input.isTouch) {
         ctx.strokeStyle = c.gold;
-        ctx.strokeRect(px + 9.5, py + 8.5, 17, 17);
-        ctx.font = Theme.font('mono', 10, 500);
-        ctx.fillStyle = c.gold;
-        ctx.textAlign = 'center';
-        ctx.fillText('E', px + 18, py + 20);
+        if (world.prompt.kind === 'click') {
+          ctx.strokeRect(px + 12.5, py + 7.5, 11, 17);
+          ctx.beginPath();
+          ctx.moveTo(px + 18, py + 8); ctx.lineTo(px + 18, py + 14);
+          ctx.stroke();
+        } else {
+          ctx.strokeRect(px + 9.5, py + 8.5, 17, 17);
+          ctx.font = Theme.font('mono', 10, 500);
+          ctx.fillStyle = c.gold;
+          ctx.textAlign = 'center';
+          ctx.fillText('E', px + 18, py + 20);
+        }
       }
       ctx.font = Theme.font('ui', 12, 500);
       ctx.fillStyle = c.ivory;

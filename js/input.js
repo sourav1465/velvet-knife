@@ -150,7 +150,7 @@
         return true;
       }
     }
-    if (x < W * 0.52 && y > H * 0.32) {
+    if (x < W * 0.42 && y > H * 0.30) {
       var s = Input.stick;
       s.active = true;
       s.id = e.pointerId;
@@ -201,6 +201,10 @@
   Input.actionPressed = function () {
     // Interact / takedown: E, Space, or the touch pad.
     return this.pressedNow('KeyE') || this.pressedNow('Space') || this.btnPressed('interact');
+  };
+
+  Input.actionHeld = function () {
+    return !!(this.keys.KeyE || this.keys.Space || this.buttons.interact);
   };
   Input.throwPressed = function () { return this.pressedNow('KeyQ') || this.pressedNow('KeyF') || this.btnPressed('throw'); };
   Input.smokePressed = function () { return this.pressedNow('KeyX') || this.pressedNow('KeyR') || this.btnPressed('smoke'); };

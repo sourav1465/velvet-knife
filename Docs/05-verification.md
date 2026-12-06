@@ -35,8 +35,32 @@ project site.
 | `file://` load | Boots, fonts load, a job starts |
 
 Screenshots for each screen are in `Shots/`: `title`, `ledger`, `brief`, `gilded-hour`,
-`takedown`, `alarm`, `ivory-club`, `winter-palace`, `results`, `settings`, `how-to-play`,
+`kill`, `alarm`, `ivory-club`, `winter-palace`, `results`, `settings`, `how-to-play`,
 `pause`, `dead`, `phone`.
+
+
+## Click-kill and detection pass — 6 December 2026
+
+Re-run after the control change: the kill is a left click, the cones are red, and a guard who
+catches you gets a short grace before the alarm.
+
+| Check | Result |
+|---|---|
+| Click a guard in reach and unaware | Dies; a 0.2 s lunge, one blade flash, body drops, score counts one kill |
+| Click a guard out of reach | No kill, no noise; the click answers `OUT OF REACH` |
+| Target in all seven jobs | Each target dies to a single click from 40 px behind, once his escort is out of the room; all seven checked |
+| Target with his escort alive | Click refused with `KILL HIS ESCORT FIRST`; no damage, no body |
+| Heavy escort (elite) | Takes a 0.45 s strike and makes 210 px of noise; dies to one click when isolated |
+| Chandelier | One click drops it on a guard beneath: body, 520 px of noise, the fixture is spent |
+| Spotted grace | At 0.25 s the guard is `spotted`, alarm still false. Break the line: state falls to `investigate` at 0.61 awareness, no alarm. Stay in the cone: `alert` at 1.4 s, radio, alarm |
+| Touch | The knife plate kills the marked guard in reach; a tap on a guard in the right/centre of the screen kills; the left stick does not |
+| Red cones and marks | Patrol cones red at low alpha; suspicion adds a filling ring and `?`; spotted/alert show the hard `!` |
+| Console | No page errors, no console errors during the above runs |
+| Geometry | `node tools/check-levels.js` → all seven plans pass after the new traps and escorts |
+
+Honest limit: each target was reached by teleporting into his room for this test. The route into
+every room is covered by the geometry check and the earlier scripted completions, but a fresh
+human playthrough of all seven under click-kill rules was not recorded in this pass.
 
 ## Live deployment
 
@@ -83,7 +107,7 @@ After the push, the same checks were run against the real Pages URL,
 ## Balance changes made after measurement
 
 See the tuning table in [01-design.md](01-design.md). The measured detection time at 120 px in
-a lit cone is now 1.1 s to suspicion and 2.1 s to an alert.
+a lit cone is now 1.1 s to suspicion and 2.1 s to the spotted `!`.
 
 ## Known limitations
 

@@ -5,6 +5,8 @@ engine, no asset files: every wall, every light and every sound is generated in 
 
 **Play: <https://sourav1465.github.io/velvet-knife/>**
 
+Version 1.3 — click to kill, explicit red cones, the spotted grace and environmental kills.
+
 ![VELVET KNIFE](Shots/title.png)
 
 It is 1927. You are the Velvet Knife, and you have been given seven names. Each job is one
@@ -31,16 +33,16 @@ disappear.
 |---|---|
 | `W A S D` / arrows | Move |
 | Mouse | Aim |
+| Left click | Kill a guard in reach and unaware; drop a lamp on one beneath |
 | `Shift` | Run — loud |
-| `C` or `Ctrl` | Crouch — silent, harder to see |
-| `E` | Take down · doors · pick up · drag a body · leave |
+| `C` or `Ctrl` | Crouch — silent, harder to see · hold still to watch |
 | `Q` | Throw a coin |
 | `X` | Drop smoke |
 | `Z` | Fire the pistol |
 | `Esc` | Pause |
 
-On a phone in landscape the left thumb is a stick; the plates at the bottom right are the
-knife action, crouch, coin, smoke and pistol. The full table, including menu keys and settings,
+On a phone in landscape the left thumb is a stick and a tap on a guard kills him. The plates
+at the bottom right are the contextual action, crouch, coin, smoke and pistol. The full table, including menu keys and settings,
 is in [Docs/02-controls.md](Docs/02-controls.md).
 
 ## The seven jobs

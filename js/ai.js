@@ -29,7 +29,7 @@
     var toPlayer = Math.atan2(p.y - g.y, p.x - g.x);
     var off = Math.abs(C.angleDiff(toPlayer, g.angle));
     var inCone = off <= g.fov / 2;
-    if (!inCone && d > 42) return 0;
+    if (!inCone && d > 34) return 0;
     if (!S.los(level, g.x, g.y, p.x, p.y, p.crouch, world.smokes)) return 0;
 
     var light = p.exposure;
@@ -47,12 +47,15 @@
     if (b.hidden || b.found) return false;
     var level = world.level;
     var d = C.dist(g.x, g.y, b.x, b.y);
-    if (d > 250) return false;
+    // A body in lamp light is spotted from across the room; one in shadow
+    // has to be walked over.
+    var bodyLight = S.lightAt(level, b.x, b.y);
+    if (d > 80 + 190 * bodyLight) return false;
     var off = Math.abs(C.angleDiff(Math.atan2(b.y - g.y, b.x - g.x), g.angle));
     if (off > g.fov / 2 + 0.12) return false;
     if (!S.los(level, g.x, g.y, b.x, b.y, false, world.smokes)) return false;
-    var light = S.lightAt(level, b.x, b.y);
-    return light > 0.06 || d < 70;
+    if (d > 46 && S.blocksSight(level, Math.floor(b.x / 32), Math.floor(b.y / 32), false)) return false;
+    return true;
   }
 
   function turnToward(g, target, dt) {
@@ -105,7 +108,7 @@
       if (d.tx === tx && d.ty === ty) d.open = true;
     }
     VK.Audio.sfx('door');
-    world.hearNoise(tx * world.level.TS + 16, ty * world.level.TS + 16, 160, 'door');
+    world.hearNoise(tx * world.level.TS + 16, ty * world.level.TS + 16, 160, 'door', false);
   }
 
   function navClear(world, g, tx, ty) {
@@ -132,6 +135,42 @@
     if (g.isTarget) return;
     VK.Audio.sfx('spotted');
     VK.Ent.spawnPopup(world, reason === 'body' ? 'BODY' : 'SEEN', g.x, g.y - 34, '#9E2530');
+  }
+
+  /* He has registered you. A short beat to break the line before the
+     alarm goes up: freeze, point, and give the player a chance. */
+  function enterSpotted(world, g) {
+    if (g.state === 'alert' || g.state === 'spotted') return;
+    setState(g, 'spotted');
+    g.awareness = 1;
+    g.spottedT = 0.9;
+    g.path = null;
+    g.radioDone = false;
+    VK.Audio.sfx('spotted');
+    VK.Ent.spawnPopup(world, '!', g.x, g.y - 34, '#9E2530');
+  }
+
+  function updateSpotted(world, g, dt) {
+    var p = world.player;
+    var v = visibility(world, g);
+    if (v > 0) {
+      g.lastSeen = { x: p.x, y: p.y };
+      g.angle = Math.atan2(p.y - g.y, p.x - g.x);
+    } else {
+      g.spottedT -= dt * 1.6;
+      g.awareness = Math.max(0.4, g.awareness - 1.1 * dt);
+    }
+    g.spottedT -= dt;
+    if (g.spottedT <= 0) {
+      if (v > 0) alertGuard(world, g, 'seen');
+      else {
+        setState(g, 'investigate');
+        g.investigate = { x: g.lastSeen.x, y: g.lastSeen.y };
+        g.awareness = 0.7;
+        g.waitT = 0;
+        VK.Ent.spawnPopup(world, '?', g.x, g.y - 30, '#D6B26A');
+      }
+    }
   }
 
   function hearNoise(world, x, y, radius, kind) {
@@ -177,8 +216,8 @@
       if (g.seenT > FORGET_AFTER) g.awareness = Math.max(0, g.awareness - DECAY * dt);
     }
 
-    if (g.awareness >= ALERT_AT && g.state !== 'alert') {
-      alertGuard(world, g, 'seen');
+    if (g.awareness >= ALERT_AT && g.state !== 'alert' && g.state !== 'spotted') {
+      enterSpotted(world, g);
     } else if (g.awareness >= SUSPICION && (g.state === 'patrol' || g.state === 'wait' || g.state === 'static' || g.state === 'return')) {
       g.investigate = { x: g.lastSeen ? g.lastSeen.x : p.x, y: g.lastSeen ? g.lastSeen.y : p.y };
       setState(g, 'investigate');
@@ -328,7 +367,7 @@
   function update(world, dt) {
     for (var i = 0; i < world.guards.length; i++) {
       var g = world.guards[i];
-      if (g.dead) continue;
+      if (g.dead || g.held) continue;
       g.stateT += dt;
       if (g.hitFlash > 0) g.hitFlash -= dt;
       if (g.muzzle > 0) g.muzzle -= dt;
@@ -341,6 +380,7 @@
         if (g.facing != null) g.angle = g.facing + Math.sin(world.time * 0.5 + i) * 0.5;
       } else if (g.state === 'investigate') updateInvestigate(world, g, dt);
       else if (g.state === 'alert') updateAlert(world, g, dt);
+      else if (g.state === 'spotted') updateSpotted(world, g, dt);
       else if (g.state === 'search') updateSearch(world, g, dt);
       else if (g.state === 'return') updateReturn(world, g, dt);
     }
