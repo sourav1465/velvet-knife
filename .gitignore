@@ -1,0 +1,9 @@
+# Nothing here is built; keep runtime and editor noise out.
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.vscode/
+.idea/
+*.swp

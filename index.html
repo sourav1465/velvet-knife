@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0B0C10">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Velvet Knife">
+<meta name="application-name" content="Velvet Knife">
+<title>VELVET KNIFE — a stealth assassination game</title>
+<meta name="description" content="A top-down stealth assassination game in one web page. Seven houses, one knife. All art and sound generated in code.">
+<meta property="og:title" content="VELVET KNIFE">
+<meta property="og:description" content="Seven houses. One knife. A stealth assassination game in a single web page.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="icons/icon-512.png">
+<style>html,body{margin:0;background:#0B0C10;color:#EDE6D6}</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <canvas id="game" role="img" aria-label="VELVET KNIFE, a top-down stealth game. Use W A S D to move, C to crouch, E to interact."></canvas>
+  <p class="sr-only">VELVET KNIFE is played on the canvas above. Reach the target, kill them silently, and leave. Controls: W A S D to move, Shift to run, C to crouch, E to take down or interact, Q to throw a coin, X to drop smoke, Z to fire the pistol, Esc to pause.</p>
+
+  <noscript>
+    <div class="fallback">VELVET KNIFE is drawn in code and needs JavaScript. Nothing is downloaded.</div>
+  </noscript>
+
+  <script src="js/core.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/sight.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () { /* offline cache is optional */ });
+      });
+    }
+  </script>
+</body>
+</html>
